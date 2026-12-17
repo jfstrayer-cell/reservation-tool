@@ -10,6 +10,8 @@
 const METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default";
 export const SCOPES = {
   gmailSend: "https://www.googleapis.com/auth/gmail.send",
+  sheets: "https://www.googleapis.com/auth/spreadsheets",
+  docs: "https://www.googleapis.com/auth/documents",
 } as const;
 
 const cache = new Map<string, { token: string; exp: number }>();
@@ -24,6 +26,31 @@ async function check(res: Response, what: string): Promise<any> {
   const text = await res.text();
   if (!res.ok) throw new Error(`${what} : HTTP ${res.status} ${text.slice(0, 400)}`);
   return text ? JSON.parse(text) : {};
+}
+
+/**
+ * Access token for the app's own identity (no Workspace user). It only reaches the files explicitly
+ * shared with the service account (e.g. the Registre and the Journal), nothing else in anyone's Drive.
+ */
+export async function appToken(scopes: string[]): Promise<string> {
+  const key = `app|${scopes.join(" ")}`;
+  const hit = cache.get(key);
+  if (hit && hit.exp > Date.now() + 60_000) return hit.token;
+  const tok = JSON.parse(await metadata(`token?scopes=${encodeURIComponent(scopes.join(","))}`));
+  cache.set(key, { token: tok.access_token, exp: Date.now() + (tok.expires_in ?? 3600) * 1000 });
+  return tok.access_token;
+}
+
+/** Calls a Google REST API with a bearer token; throws a readable error on failure. */
+export async function googleApi(token: string, url: string, init: { method?: string; body?: unknown } = {}, what = "Google"): Promise<any> {
+  return check(
+    await fetch(url, {
+      method: init.method ?? "GET",
+      headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    }),
+    what,
+  );
 }
 
 /** Access token acting as `user` (a Workspace address) for the given scopes. Cached until shortly before expiry. */

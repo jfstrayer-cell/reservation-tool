@@ -5,8 +5,8 @@
 
 import pg from "pg";
 
-export type JobKind = "email_notify" | "drive_folder" | "calendar_event";
-export const JOB_KINDS: JobKind[] = ["email_notify", "drive_folder", "calendar_event"];
+export type JobKind = "email_notify" | "registre" | "drive_folder" | "calendar_event";
+export const JOB_KINDS: JobKind[] = ["email_notify", "registre", "drive_folder", "calendar_event"];
 
 export interface Job {
   id: string;
@@ -19,10 +19,10 @@ export interface Job {
 export type JobHandler = (job: Job) => Promise<Record<string, unknown> | void>;
 export type AlertFn = (job: Job, error: string) => Promise<void>;
 
-/** Which follow-up actions are switched on (env GROUP_JOBS, e.g. "email_notify"). Empty = none. */
+/** Which follow-up actions are switched on (env GROUP_JOBS, e.g. "email_notify+registre"). Empty = none. */
 export function enabledJobKinds(env = process.env.GROUP_JOBS): JobKind[] {
   return (env ?? "")
-    .split(",")
+    .split(/[,+]/)
     .map((s) => s.trim())
     .filter((s): s is JobKind => (JOB_KINDS as string[]).includes(s));
 }
