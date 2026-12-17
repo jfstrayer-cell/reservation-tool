@@ -6,6 +6,7 @@
 
 import pg from "pg";
 import { DateTime } from "luxon";
+import { enqueueJobs, JobKind } from "./jobs.js";
 
 export const GROUP_LIMITS = { minGuests: 8, maxGuests: 35, idealMin: 25, idealMax: 30, farAheadMonths: 3 };
 
@@ -164,19 +165,33 @@ export function registreId(eventDate: string, contactName: string): string {
   return `${eventDate}-${(last + "XXX").slice(0, 3)}`;
 }
 
-export async function createGroupRequest(pool: pg.Pool, restaurantId: string, v: NonNullable<ValidationResult["value"]>, source = "formulaire web") {
-  const { rows } = await pool.query<{ id: string; registre_id: string }>(
-    `INSERT INTO group_request (restaurant_id, registre_id, event_date, alternate_date, arrival_time, guests_min, guests_max,
-       occasion, event_format, drinks, options, dietary_notes, message, contact_name, organisation, email, phone, language, consent, source,
-       contact_prefs, call_time, promo_email, promo_sms, consent_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24, now())
-     RETURNING id, registre_id`,
-    [restaurantId, registreId(v.eventDate, v.contactName), v.eventDate, v.alternateDate ?? null, v.arrivalTime ?? null, v.guestsMin, v.guestsMax,
-      v.occasion ?? null, v.eventFormat, v.drinks ?? null, v.options, v.dietaryNotes ?? null, v.message ?? null, v.contactName, v.organisation ?? null,
-      v.email ?? "", v.phone ?? null, v.language ?? "fr", v.consent, source,
-      v.contactPrefs, v.callTime ?? null, v.promoEmail, v.promoSms],
-  );
-  return { id: rows[0].id, registreId: rows[0].registre_id };
+export async function createGroupRequest(
+  pool: pg.Pool, restaurantId: string, v: NonNullable<ValidationResult["value"]>, source = "formulaire web", jobKinds: JobKind[] = [],
+) {
+  // The request and its follow-up actions are saved together: if this succeeds, nothing can be lost.
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query<{ id: string; registre_id: string }>(
+      `INSERT INTO group_request (restaurant_id, registre_id, event_date, alternate_date, arrival_time, guests_min, guests_max,
+         occasion, event_format, drinks, options, dietary_notes, message, contact_name, organisation, email, phone, language, consent, source,
+         contact_prefs, call_time, promo_email, promo_sms, consent_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24, now())
+       RETURNING id, registre_id`,
+      [restaurantId, registreId(v.eventDate, v.contactName), v.eventDate, v.alternateDate ?? null, v.arrivalTime ?? null, v.guestsMin, v.guestsMax,
+        v.occasion ?? null, v.eventFormat, v.drinks ?? null, v.options, v.dietaryNotes ?? null, v.message ?? null, v.contactName, v.organisation ?? null,
+        v.email ?? "", v.phone ?? null, v.language ?? "fr", v.consent, source,
+        v.contactPrefs, v.callTime ?? null, v.promoEmail, v.promoSms],
+    );
+    await enqueueJobs(client, rows[0].id, jobKinds);
+    await client.query("COMMIT");
+    return { id: rows[0].id, registreId: rows[0].registre_id };
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 export interface GroupRequestRow {
@@ -187,23 +202,35 @@ export interface GroupRequestRow {
   contactPrefs: string[]; callTime: string | null; promoEmail: boolean; promoSms: boolean;
 }
 
-export async function listGroupRequests(pool: pg.Pool, restaurantId: string): Promise<GroupRequestRow[]> {
-  const { rows } = await pool.query(
-    `SELECT id, registre_id, status, to_char(event_date, 'YYYY-MM-DD') AS event_date, to_char(alternate_date, 'YYYY-MM-DD') AS alternate_date,
+const SELECT_ROW = `SELECT id, registre_id, status, to_char(event_date, 'YYYY-MM-DD') AS event_date, to_char(alternate_date, 'YYYY-MM-DD') AS alternate_date,
             to_char(arrival_time, 'HH24:MI') AS arrival_time, guests_min, guests_max, occasion, event_format, drinks, options, dietary_notes,
             message, contact_name, organisation, email, phone, language, source, created_at, handled_at,
             contact_prefs, call_time, promo_email, promo_sms
-       FROM group_request WHERE restaurant_id = $1 AND status <> 'archivee'
-      ORDER BY (status = 'demande') DESC, created_at DESC LIMIT 200`,
-    [restaurantId],
-  );
-  return rows.map((r) => ({
+       FROM group_request`;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toRow(r: any): GroupRequestRow {
+  return {
     id: r.id, registreId: r.registre_id, status: r.status, eventDate: r.event_date, alternateDate: r.alternate_date, arrivalTime: r.arrival_time,
     guestsMin: r.guests_min, guestsMax: r.guests_max, occasion: r.occasion, eventFormat: r.event_format, drinks: r.drinks, options: r.options,
     dietaryNotes: r.dietary_notes, message: r.message, contactName: r.contact_name, organisation: r.organisation, email: r.email,
     phone: r.phone, language: r.language, source: r.source, createdAt: r.created_at.toISOString(), handledAt: r.handled_at ? r.handled_at.toISOString() : null,
     contactPrefs: r.contact_prefs, callTime: r.call_time, promoEmail: r.promo_email, promoSms: r.promo_sms,
-  }));
+  };
+}
+
+export async function getGroupRequest(pool: pg.Pool, id: string): Promise<GroupRequestRow | null> {
+  const { rows } = await pool.query(`${SELECT_ROW} WHERE id = $1`, [id]);
+  return rows[0] ? toRow(rows[0]) : null;
+}
+
+export async function listGroupRequests(pool: pg.Pool, restaurantId: string): Promise<GroupRequestRow[]> {
+  const { rows } = await pool.query(
+    `${SELECT_ROW} WHERE restaurant_id = $1 AND status <> 'archivee'
+      ORDER BY (status = 'demande') DESC, created_at DESC LIMIT 200`,
+    [restaurantId],
+  );
+  return rows.map(toRow);
 }
 
 export async function markGroupRequest(pool: pg.Pool, restaurantId: string, id: string, status: "traitee" | "demande", by: string) {

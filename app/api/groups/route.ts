@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { createGroupRequest, validateGroupRequest } from "../../../src/groups";
+import { enabledJobKinds } from "../../../src/jobs";
 import { getPool, getRestaurant, todayIn } from "../../../src/server/context";
+import { followUpNow } from "../../../src/server/groupFollowUp";
 import { fail, json } from "../../../src/server/http";
 
 // Public: anyone can send a group request. Light protections against spam.
@@ -23,7 +25,8 @@ export async function POST(req: NextRequest) {
     if (!result.ok || !result.value) return json({ ok: false, errors: result.errors }, 400);
     hits.push(now);
     recent.set(ip, hits);
-    const created = await createGroupRequest(getPool(), r.id, result.value);
+    const created = await createGroupRequest(getPool(), r.id, result.value, "formulaire web", enabledJobKinds());
+    await followUpNow(getPool(), zone, created.id);
     return json({ ok: true, reference: created.registreId, notices: result.notices }, 201);
   } catch (e) {
     console.error(e);

@@ -81,6 +81,63 @@ On start, the app creates its tables and loads Les Oiseaux's configuration (tabl
 - Open `https://reservation-….run.app/api/health` → `{"ok":true}`.
 - Open `https://reservation-….run.app/staff` → login page; enter the team code → empty day for Les Oiseaux.
 
+## Step 8 — Email to the team for each group request (pilot: JF only)
+
+What it does: each group request is saved first; then an email with the one-page PDF sheet goes to the
+addresses in `GROUP_NOTIFY_TO`. Nothing is ever sent to the guest. If Gmail fails, the app retries
+(after 1 min, then 5 min); after 3 failures it sends one alert to `ALERT_TO`. The request is never lost.
+
+### Rights given to the app (minimum needed)
+
+| Right | Where | Why |
+|---|---|---|
+| `roles/iam.serviceAccountTokenCreator` **on itself only** | IAM, on `reservation-run@…` | Lets the app sign its own short-lived Workspace tokens. No key file exists anywhere. |
+| Domain-wide delegation, scope `https://www.googleapis.com/auth/gmail.send` only | Google Workspace admin console | Lets the app **send** (not read) email as the `MAIL_FROM` address. |
+
+⚠️ Domain-wide delegation lets the app send as any `@lesoiseaux.ca` address, not only JF's. The code only
+ever uses `MAIL_FROM`, and only the app's own identity can sign for it, but keep this scope list as short as
+possible. Later steps (Drive, Calendar) will add `drive.file` and `calendar.events`, documented here when added.
+
+### Commands (Cloud Shell)
+
+```bash
+export PROJECT=fifth-handbook-515310-b7 REGION=northamerica-northeast1
+export SA=reservation-run@${PROJECT}.iam.gserviceaccount.com
+gcloud services enable iamcredentials.googleapis.com gmail.googleapis.com
+gcloud iam service-accounts add-iam-policy-binding $SA --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
+gcloud iam service-accounts describe $SA --format='value(oauth2ClientId)'   # note this number: the "client ID"
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets create JOBS_TOKEN --data-file=-
+```
+
+### In the Google Workspace admin console (super administrator, once)
+
+1. admin.google.com → **Sécurité** → **Accès et contrôle des données** → **Commandes des API**.
+2. **Gérer la délégation au niveau du domaine** → **Ajouter**.
+3. ID client : the number printed above. Champs d'application OAuth : `https://www.googleapis.com/auth/gmail.send`
+4. **Autoriser**. It can take a few minutes to apply.
+
+### Switch it on (deploy with the settings)
+
+```bash
+cd ~/reservation-tool && git pull && gcloud run deploy reservation --source . --region=$REGION \
+  --update-env-vars=GROUP_JOBS=email_notify,GROUP_NOTIFY_TO=jfstrayer@lesoiseaux.ca,MAIL_FROM=jfstrayer@lesoiseaux.ca,ALERT_TO=jfstrayer@lesoiseaux.ca,APP_BASE_URL=https://reservation-291649968689.northamerica-northeast1.run.app \
+  --update-secrets=JOBS_TOKEN=JOBS_TOKEN:latest
+```
+To add Julian later, change only the setting (no new code):
+`gcloud run services update reservation --region=$REGION --update-env-vars=GROUP_NOTIFY_TO=julian@lesoiseaux.ca,GROUP_NOTIFY_CC=jfstrayer@lesoiseaux.ca`
+
+To switch emails off at once: `--update-env-vars=GROUP_JOBS=` (requests keep being saved and shown in /staff/groupes).
+
+### Automatic retries every 10 minutes (Cloud Scheduler, optional but recommended)
+
+Without it, a failed email is retried the next time someone opens /staff/groupes.
+```bash
+gcloud services enable cloudscheduler.googleapis.com
+gcloud scheduler jobs create http reservation-group-jobs --location=$REGION --schedule="*/10 * * * *" \
+  --uri=https://reservation-291649968689.northamerica-northeast1.run.app/api/jobs/run --http-method=POST \
+  --headers=X-Jobs-Token=$(gcloud secrets versions access latest --secret=JOBS_TOKEN)
+```
+
 ## Later (not needed for the first test)
 
 - `reserver.lesoiseaux.ca` pointing to the app (DNS record at your domain provider).
