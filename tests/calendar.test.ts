@@ -55,3 +55,20 @@ describe("calendar event", () => {
     await expect(syncCalendarEvent(row, { ...s, calendarId: "" }, {} as CalendarCalls)).rejects.toThrow("CALENDAR_ID");
   });
 });
+
+describe("calendar access", () => {
+  it("acts as the Workspace user when CALENDAR_AS_USER is set (delegation)", async () => {
+    const google = await import("../src/google.js");
+    const { calendarCalls } = await import("../src/groupJobs.js");
+    const { vi } = await import("vitest");
+    const ws = vi.spyOn(google, "workspaceToken").mockResolvedValue("tok");
+    const app = vi.spyOn(google, "appToken").mockResolvedValue("tok");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 404 }));
+    await calendarCalls({ CALENDAR_AS_USER: "jfstrayer@lesoiseaux.ca" }).get("cal", "grp1");
+    expect(ws).toHaveBeenCalledWith("jfstrayer@lesoiseaux.ca", ["https://www.googleapis.com/auth/calendar.events"]);
+    expect(app).not.toHaveBeenCalled();
+    await calendarCalls({}).get("cal", "grp1");
+    expect(app).toHaveBeenCalled();
+    fetchMock.mockRestore(); ws.mockRestore(); app.mockRestore();
+  });
+});
