@@ -1,12 +1,13 @@
 // Group requests for the private room at 552 Duluth.
 // Rules come from the "Guide des demandes de groupes 552" (Oct. 2026) and JF's 2026 decisions:
-// 11+ guests (the main room takes up to 10), 40 seated at most, only the questions needed for an
-// offer, a complete answer within 48 hours, no prices or formulas on the public form.
+// 8 to 35 guests (JF, 17 Dec. 2026), only the questions needed for a first contact, no payment and no
+// prices on the public form: the team follows up with the guest, then confirms the booking.
+// Drinks (BYOB or wine service) are settled in that follow-up, not on the form.
 
 import pg from "pg";
 import { DateTime } from "luxon";
 
-export const GROUP_LIMITS = { minGuests: 11, maxGuests: 40, idealMin: 25, idealMax: 30, farAheadMonths: 3 };
+export const GROUP_LIMITS = { minGuests: 8, maxGuests: 35, idealMin: 25, idealMax: 30, farAheadMonths: 3 };
 
 export const OPTIONS = {
   gateau: "Gâteau apporté",
@@ -18,6 +19,11 @@ export const OPTIONS = {
 } as const;
 export type OptionKey = keyof typeof OPTIONS;
 
+export const CONTACT_PREFS = { courriel: "Courriel", sms: "Texto (SMS)", telephone: "Appel téléphonique" } as const;
+export type ContactPref = keyof typeof CONTACT_PREFS;
+export const CALL_TIMES = { matin: "Matin", midi: "Midi", apres_midi: "Après-midi", soir: "Soir" } as const;
+export type CallTime = keyof typeof CALL_TIMES;
+
 export interface GroupRequestInput {
   eventDate: string;          // YYYY-MM-DD
   alternateDate?: string;     // YYYY-MM-DD
@@ -26,7 +32,7 @@ export interface GroupRequestInput {
   guestsMax?: number;
   occasion?: string;
   eventFormat: "souper" | "cocktail" | "traiteur" | "concert" | "autre";
-  drinks: "apportez" | "service" | "a_discuter";
+  drinks?: "apportez" | "service" | "a_discuter"; // staff only, optional
   options?: string[];
   dietaryNotes?: string;
   message?: string;
@@ -35,14 +41,18 @@ export interface GroupRequestInput {
   email: string;
   phone?: string;
   language?: "fr" | "en";
-  consent: boolean;
+  contactPrefs: ContactPref[];
+  callTime?: CallTime;
+  consent: boolean;           // request handled and kept in the client file (required)
+  promoEmail?: boolean;
+  promoSms?: boolean;
 }
 
 export interface ValidationResult {
   ok: boolean;
   errors: Record<string, string>;
   notices: string[];          // shown to the guest, not blocking
-  value?: Required<Pick<GroupRequestInput, "eventDate" | "guestsMin" | "eventFormat" | "drinks" | "contactName" | "email" | "consent">> &
+  value?: Required<Pick<GroupRequestInput, "eventDate" | "guestsMin" | "eventFormat" | "contactName" | "email" | "consent" | "promoEmail" | "promoSms">> &
     Omit<GroupRequestInput, "guestsMax"> & { guestsMax: number; options: OptionKey[] };
 }
 
@@ -70,16 +80,16 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
   else if (!Number.isInteger(guestsMax) || guestsMax < guestsMin) errors.guestsMax = "Le maximum doit être égal ou supérieur au minimum.";
   else {
     if (guestsMax < GROUP_LIMITS.minGuests)
-      notices.push("Pour 10 personnes ou moins, vous pouvez réserver une table directement au restaurant. Nous étudierons tout de même votre demande.");
+      notices.push(`Notre salle privée reçoit les groupes à partir de ${GROUP_LIMITS.minGuests} personnes. Pour un plus petit groupe, vous pouvez réserver une table directement en ligne. Nous étudierons tout de même votre demande.`);
     if (guestsMax > GROUP_LIMITS.maxGuests)
-      notices.push(`Notre salle privée accueille jusqu'à ${GROUP_LIMITS.maxGuests} convives assis. Nous vous reviendrons avec les possibilités pour votre groupe.`);
+      notices.push(`Notre salle privée accueille jusqu'à ${GROUP_LIMITS.maxGuests} convives. Nous vous contacterons pour voir les possibilités pour votre groupe.`);
   }
 
   const eventFormat = clean(raw.eventFormat, 20) as GroupRequestInput["eventFormat"];
   if (!["souper", "cocktail", "traiteur", "concert", "autre"].includes(eventFormat)) errors.eventFormat = "Choisissez le type d'événement.";
 
-  const drinks = clean(raw.drinks, 20) as GroupRequestInput["drinks"];
-  if (!["apportez", "service", "a_discuter"].includes(drinks)) errors.drinks = "Choisissez une option pour les boissons.";
+  const drinksRaw = clean(raw.drinks, 20);
+  const drinks = (["apportez", "service", "a_discuter"].includes(drinksRaw) ? drinksRaw : undefined) as GroupRequestInput["drinks"];
 
   const options = (Array.isArray(raw.options) ? raw.options : []).filter((o): o is OptionKey => typeof o === "string" && o in OPTIONS);
 
@@ -88,14 +98,26 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
   const email = clean(raw.email, 200).toLowerCase();
   const phone = clean(raw.phone, 40);
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const phoneOk = phone.replace(/\D/g, "").length >= 10;
+
+  const prefsRaw = Array.isArray(raw.contactPrefs) ? raw.contactPrefs : [];
+  const contactPrefs = [...new Set(prefsRaw.filter((p): p is ContactPref => typeof p === "string" && p in CONTACT_PREFS))];
+  if (!contactPrefs.length) errors.contactPrefs = "Choisissez au moins une façon de vous joindre.";
+  const callTimeRaw = clean(raw.callTime, 12);
+  const callTime = callTimeRaw in CALL_TIMES ? (callTimeRaw as CallTime) : undefined;
+  if (contactPrefs.includes("telephone") && !callTime) errors.callTime = "Indiquez le meilleur moment pour vous appeler.";
+  const promoEmail = raw.promoEmail === true;
+  const promoSms = raw.promoSms === true;
+  if ((contactPrefs.includes("sms") || contactPrefs.includes("telephone") || promoSms) && !phoneOk)
+    errors.phone = "Un numéro de téléphone valide est nécessaire pour vous joindre par téléphone ou par texto.";
   if (opts.staff) {
     // Taken on the phone: a phone number is enough; the offer can be sent once an email is known.
     if (email && !emailOk) errors.email = "Courriel invalide.";
-    if (!email && !phone) errors.phone = "Un téléphone ou un courriel est nécessaire pour revenir au client.";
+    if (!email && !phone) errors.phone ??= "Un téléphone ou un courriel est nécessaire pour revenir au client.";
     if (raw.consent !== true) errors.consent = "Confirmez que le client accepte d'être recontacté.";
   } else {
-    if (!emailOk) errors.email = "Un courriel valide est requis pour vous envoyer notre offre.";
-    if (raw.consent !== true) errors.consent = "Votre accord est nécessaire pour que nous puissions vous répondre.";
+    if (!emailOk) errors.email = "Un courriel valide est requis pour vous envoyer les détails de votre événement.";
+    if (raw.consent !== true) errors.consent = "Votre accord est nécessaire pour que nous puissions traiter votre demande.";
   }
 
   if (d.isValid && !errors.eventDate) {
@@ -119,6 +141,8 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
       eventFormat,
       drinks,
       options,
+      contactPrefs,
+      callTime: contactPrefs.includes("telephone") ? callTime : undefined,
       dietaryNotes: cleanLong(raw.dietaryNotes, 1000) || undefined,
       message: cleanLong(raw.message, 2000) || undefined,
       contactName,
@@ -127,6 +151,8 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
       phone: phone || undefined,
       language: raw.language === "en" ? "en" : "fr",
       consent: true,
+      promoEmail,
+      promoSms,
     },
   };
 }
@@ -141,28 +167,32 @@ export function registreId(eventDate: string, contactName: string): string {
 export async function createGroupRequest(pool: pg.Pool, restaurantId: string, v: NonNullable<ValidationResult["value"]>, source = "formulaire web") {
   const { rows } = await pool.query<{ id: string; registre_id: string }>(
     `INSERT INTO group_request (restaurant_id, registre_id, event_date, alternate_date, arrival_time, guests_min, guests_max,
-       occasion, event_format, drinks, options, dietary_notes, message, contact_name, organisation, email, phone, language, consent, source)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+       occasion, event_format, drinks, options, dietary_notes, message, contact_name, organisation, email, phone, language, consent, source,
+       contact_prefs, call_time, promo_email, promo_sms, consent_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24, now())
      RETURNING id, registre_id`,
     [restaurantId, registreId(v.eventDate, v.contactName), v.eventDate, v.alternateDate ?? null, v.arrivalTime ?? null, v.guestsMin, v.guestsMax,
-      v.occasion ?? null, v.eventFormat, v.drinks, v.options, v.dietaryNotes ?? null, v.message ?? null, v.contactName, v.organisation ?? null,
-      v.email ?? "", v.phone ?? null, v.language ?? "fr", v.consent, source],
+      v.occasion ?? null, v.eventFormat, v.drinks ?? null, v.options, v.dietaryNotes ?? null, v.message ?? null, v.contactName, v.organisation ?? null,
+      v.email ?? "", v.phone ?? null, v.language ?? "fr", v.consent, source,
+      v.contactPrefs, v.callTime ?? null, v.promoEmail, v.promoSms],
   );
   return { id: rows[0].id, registreId: rows[0].registre_id };
 }
 
 export interface GroupRequestRow {
   id: string; registreId: string; status: string; eventDate: string; alternateDate: string | null; arrivalTime: string | null;
-  guestsMin: number; guestsMax: number; occasion: string | null; eventFormat: string; drinks: string; options: string[];
+  guestsMin: number; guestsMax: number; occasion: string | null; eventFormat: string; drinks: string | null; options: string[];
   dietaryNotes: string | null; message: string | null; contactName: string; organisation: string | null; email: string;
   phone: string | null; language: string; source: string; createdAt: string; handledAt: string | null;
+  contactPrefs: string[]; callTime: string | null; promoEmail: boolean; promoSms: boolean;
 }
 
 export async function listGroupRequests(pool: pg.Pool, restaurantId: string): Promise<GroupRequestRow[]> {
   const { rows } = await pool.query(
     `SELECT id, registre_id, status, to_char(event_date, 'YYYY-MM-DD') AS event_date, to_char(alternate_date, 'YYYY-MM-DD') AS alternate_date,
             to_char(arrival_time, 'HH24:MI') AS arrival_time, guests_min, guests_max, occasion, event_format, drinks, options, dietary_notes,
-            message, contact_name, organisation, email, phone, language, source, created_at, handled_at
+            message, contact_name, organisation, email, phone, language, source, created_at, handled_at,
+            contact_prefs, call_time, promo_email, promo_sms
        FROM group_request WHERE restaurant_id = $1 AND status <> 'archivee'
       ORDER BY (status = 'demande') DESC, created_at DESC LIMIT 200`,
     [restaurantId],
@@ -172,6 +202,7 @@ export async function listGroupRequests(pool: pg.Pool, restaurantId: string): Pr
     guestsMin: r.guests_min, guestsMax: r.guests_max, occasion: r.occasion, eventFormat: r.event_format, drinks: r.drinks, options: r.options,
     dietaryNotes: r.dietary_notes, message: r.message, contactName: r.contact_name, organisation: r.organisation, email: r.email,
     phone: r.phone, language: r.language, source: r.source, createdAt: r.created_at.toISOString(), handledAt: r.handled_at ? r.handled_at.toISOString() : null,
+    contactPrefs: r.contact_prefs, callTime: r.call_time, promoEmail: r.promo_email, promoSms: r.promo_sms,
   }));
 }
 

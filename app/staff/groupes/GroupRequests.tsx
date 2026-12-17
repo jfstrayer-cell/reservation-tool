@@ -4,14 +4,17 @@ import { useEffect, useState } from "react";
 
 interface Req {
   id: string; registreId: string; status: string; eventDate: string; alternateDate: string | null; arrivalTime: string | null;
-  guestsMin: number; guestsMax: number; occasion: string | null; eventFormat: string; drinks: string; options: string[];
+  guestsMin: number; guestsMax: number; occasion: string | null; eventFormat: string; drinks: string | null; options: string[];
   dietaryNotes: string | null; message: string | null; contactName: string; organisation: string | null; email: string;
   phone: string | null; source: string; createdAt: string;
+  contactPrefs: string[]; callTime: string | null; promoEmail: boolean; promoSms: boolean;
 }
 
 const FORMAT: Record<string, string> = { souper: "Souper servi à table", cocktail: "Cocktail dînatoire", traiteur: "Traiteur externe", concert: "Concert", autre: "Autre" };
 const DRINKS: Record<string, string> = { apportez: "Apportez votre vin", service: "Service du vin", a_discuter: "Boissons à discuter" };
 const OPTIONS: Record<string, string> = { gateau: "gâteau", musiciens: "musique", decoration: "décoration", ecran: "écran/karaoké", verres: "verres", plan_de_table: "plan de table" };
+const PREFS: Record<string, string> = { courriel: "courriel", sms: "texto", telephone: "téléphone" };
+const CALL: Record<string, string> = { matin: "le matin", midi: "le midi", apres_midi: "l’après-midi", soir: "le soir" };
 const fmtDate = (d: string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
 
 function hoursSince(iso: string) {
@@ -59,12 +62,16 @@ export default function GroupRequests() {
                   {" · "}{r.guestsMin === r.guestsMax ? r.guestsMin : `${r.guestsMin} à ${r.guestsMax}`} convives
                   {r.alternateDate && ` · rechange : ${fmtDate(r.alternateDate)}`}
                 </div>
-                <div className="meta">{FORMAT[r.eventFormat]} · {DRINKS[r.drinks]}{r.options.length > 0 && ` · ${r.options.map((o) => OPTIONS[o] ?? o).join(", ")}`}{r.occasion && ` · ${r.occasion}`}</div>
+                <div className="meta">{FORMAT[r.eventFormat]}{r.drinks && ` · ${DRINKS[r.drinks]}`}{r.options.length > 0 && ` · ${r.options.map((o) => OPTIONS[o] ?? o).join(", ")}`}{r.occasion && ` · ${r.occasion}`}</div>
                 <div className="meta">
                   {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
                   {r.email && r.phone && " · "}
                   {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
                   {" · "}Registre : {r.registreId}{r.source !== "formulaire web" && ` · ${r.source}`}
+                </div>
+                <div className="meta">
+                  Préfère : {r.contactPrefs.map((p) => PREFS[p] ?? p).join(", ")}{r.callTime && ` (appeler ${CALL[r.callTime] ?? r.callTime})`}
+                  {" · "}Promo : {r.promoEmail || r.promoSms ? [r.promoEmail && "courriels", r.promoSms && "textos"].filter(Boolean).join(" et ") : "non"}
                 </div>
                 {r.dietaryNotes && <div className="notes">Allergies : {r.dietaryNotes}</div>}
                 {r.message && <div className="notes">{r.message}</div>}
