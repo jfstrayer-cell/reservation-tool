@@ -40,6 +40,7 @@ describe.skipIf(!url)("follow-up queue", () => {
   it("only the actions listed in GROUP_JOBS are switched on", () => {
     expect(enabledJobKinds(undefined)).toEqual([]);
     expect(enabledJobKinds("email_notify, nope")).toEqual(["email_notify"]);
+    expect(enabledJobKinds("email_notify+registre")).toEqual(["email_notify", "registre"]);
   });
 
   it("saves the job with the request, then sends the email once", async () => {

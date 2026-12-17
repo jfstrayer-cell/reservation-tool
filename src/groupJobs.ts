@@ -8,12 +8,14 @@
 //   MAIL_FROM         Workspace address that sends                     (default: first GROUP_NOTIFY_TO)
 //   ALERT_TO          who is alerted after 3 failures                  (default: jfstrayer@lesoiseaux.ca)
 //   APP_BASE_URL      public address of the app, for the link to /staff/groupes
+//   REGISTRE_SHEET_ID / JOURNAL_DOC_ID   the Registre (Google Sheets) and the Journal (Google Doc), shared with the app
 
 import pg from "pg";
 import { AlertFn, Job, JobHandler, JobKind, runDueJobs, RunSummary } from "./jobs.js";
 import { getGroupRequest, GroupRequestRow } from "./groups.js";
 import { buildGroupSheetPdf, contactPrefsLabel, FORMAT_LABELS, frDate, frTime, guestsLabel, promoLabel } from "./groupSheet.js";
-import { Mail, sendGmail } from "./google.js";
+import { appToken, googleApi, Mail, SCOPES, sendGmail } from "./google.js";
+import { GoogleCalls, RegistreSettings, writeToRegistre } from "./registre.js";
 
 const list = (s: string | undefined) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -79,8 +81,52 @@ export async function buildNotification(r: GroupRequestRow, s: NotifySettings): 
 
 export type Sender = (m: Mail) => Promise<string>;
 
-export function groupJobHandlers(pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail): Partial<Record<JobKind, JobHandler>> {
+export function registreSettings(env: Record<string, string | undefined> = process.env, zone = "America/Toronto"): RegistreSettings {
+  return { sheetId: env.REGISTRE_SHEET_ID ?? "", journalDocId: env.JOURNAL_DOC_ID ?? "", zone };
+}
+
+/** Real Sheets and Docs calls, as the app's own identity (files shared with it). */
+export function googleCalls(): GoogleCalls {
+  const token = () => appToken([SCOPES.sheets, SCOPES.docs]);
+  const sheets = "https://sheets.googleapis.com/v4/spreadsheets";
   return {
+    async getValues(sheetId, range) {
+      const res = await googleApi(await token(), `${sheets}/${sheetId}/values/${encodeURIComponent(range)}`, {}, "Lecture du Registre");
+      return (res.values ?? []) as string[][];
+    },
+    async appendRow(sheetId, range, row) {
+      const res = await googleApi(
+        await token(),
+        `${sheets}/${sheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+        { method: "POST", body: { values: [row] } },
+        "Ajout au Registre (partagé avec l'app ?)",
+      );
+      return res.updates?.updatedRange as string | undefined;
+    },
+    async docText(docId) {
+      const doc = await googleApi(await token(), `https://docs.googleapis.com/v1/documents/${docId}`, {}, "Lecture du Journal (partagé avec l'app ?)");
+      const parts: string[] = [];
+      for (const el of doc.body?.content ?? [])
+        for (const pe of el.paragraph?.elements ?? []) if (pe.textRun?.content) parts.push(pe.textRun.content);
+      return parts.join("");
+    },
+    async appendToDoc(docId, text) {
+      await googleApi(await token(), `https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`,
+        { method: "POST", body: { requests: [{ insertText: { endOfSegmentLocation: {}, text } }] } }, "Ajout au Journal");
+    },
+  };
+}
+
+export function groupJobHandlers(
+  pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail,
+  reg: RegistreSettings = registreSettings(process.env, s.zone), google: () => GoogleCalls = googleCalls,
+): Partial<Record<JobKind, JobHandler>> {
+  return {
+    registre: async (job: Job) => {
+      const r = await getGroupRequest(pool, job.groupRequestId);
+      if (!r) throw new Error("Demande introuvable");
+      return writeToRegistre(r, reg, google());
+    },
     email_notify: async (job: Job) => {
       if (!s.to.length || !s.from) throw new Error("Destinataire non configuré (GROUP_NOTIFY_TO)");
       const r = await getGroupRequest(pool, job.groupRequestId);
@@ -94,7 +140,7 @@ export function groupJobHandlers(pool: pg.Pool, s: NotifySettings, send: Sender 
 export function groupJobAlert(pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail): AlertFn {
   return async (job, error) => {
     const r = await getGroupRequest(pool, job.groupRequestId);
-    const what: Record<string, string> = { email_notify: "le courriel à l'équipe", drive_folder: "le dossier Drive", calendar_event: "l'événement d'agenda" };
+    const what: Record<string, string> = { email_notify: "le courriel à l'équipe", registre: "la ligne au Registre des groupes", drive_folder: "le dossier Drive", calendar_event: "l'événement d'agenda" };
     await send({
       from: s.from || s.alertTo,
       to: [s.alertTo],

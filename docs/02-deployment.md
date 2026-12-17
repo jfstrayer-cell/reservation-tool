@@ -138,6 +138,35 @@ gcloud scheduler jobs create http reservation-group-jobs --location=$REGION --sc
   --headers=X-Jobs-Token=$(gcloud secrets versions access latest --secret=JOBS_TOKEN)
 ```
 
+## Step 9 — Line in the Registre des groupes (Google Sheets) and entry in the Journal
+
+What it does: for each group request, one line in the **Registre** tab (status « Demande », J-15 and J-7
+computed, 48-hour reply deadline in « Prochaine action »), one line in **Échanges**, and a short entry at
+the end of the **Journal des changements**. Each step checks first, so a retry never creates a duplicate.
+If the request's ID (AAAA-MM-JJ-XXX) is already in the Registre for another group, no line is added and the
+Journal says so.
+
+Rule for the team and the routines: **new requests from the form are added by the tool only**; the Tuesday
+routine and JF update statuses and notes, they do not add these lines.
+
+### Rights (minimum needed)
+
+| Right | Where | Why |
+|---|---|---|
+| **Editor on the Registre and on the Journal only** | Drive → Partager, with `reservation-run@fifth-handbook-515310-b7.iam.gserviceaccount.com` (no notification) | The app sees only these two files, nothing else in anyone's Drive. No Workspace delegation. |
+| Sheets API and Docs API enabled | Google Cloud project | To write the line and the entry. |
+
+### Commands (Cloud Shell)
+
+```bash
+gcloud services enable sheets.googleapis.com docs.googleapis.com
+gcloud run services update reservation --region=northamerica-northeast1 \
+  --update-env-vars=GROUP_JOBS=email_notify+registre,REGISTRE_SHEET_ID=1QP-9PDiP4Jb3GOlnpyfbTupOzqMSTR5oPoDai1-5FxQ,JOURNAL_DOC_ID=18El66P465zUcMbPpc3ZbdDUGfHuYKkr28rtvFPONQOo
+```
+`GROUP_JOBS` lists the actions switched on. In `gcloud`, separate them with `+` as above, or use
+`--env-vars-file` (a comma inside one variable would be read as a new variable). To switch on the Registre
+only (before the email rights are ready): `GROUP_JOBS=registre`.
+
 ## Later (not needed for the first test)
 
 - `reserver.lesoiseaux.ca` pointing to the app (DNS record at your domain provider).
