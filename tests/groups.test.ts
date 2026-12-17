@@ -63,4 +63,15 @@ describe("group request form", () => {
     expect(registreId("2027-03-12", "Élise Côté-Brûlé")).toBe("2027-03-12-BRU");
     expect(registreId("2027-03-12", "Al")).toBe("2027-03-12-ALX");
   });
+
+  it("answers an English request in English and keeps the language", () => {
+    const missing = validateGroupRequest({ language: "en" }, ctx);
+    expect(missing.errors.contactName).toBe("Your name is required.");
+    expect(missing.errors.consent).toContain("consent");
+    const big = validateGroupRequest({ ...base, guestsMax: 50, language: "en" }, ctx);
+    expect(big.notices.join()).toContain("up to 35 guests");
+    expect(big.value?.language).toBe("en");
+    // The staff screen stays in French whatever the guest's language.
+    expect(validateGroupRequest({ language: "en" }, { ...ctx, staff: true }).errors.contactName).toBe("Votre nom est requis.");
+  });
 });
