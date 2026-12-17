@@ -63,31 +63,36 @@ const cleanLong = (v: unknown, max: number) => (typeof v === "string" ? v.trim()
 export function validateGroupRequest(raw: Record<string, unknown>, opts: { today: string; zone: string; staff?: boolean }): ValidationResult {
   const errors: Record<string, string> = {};
   const notices: string[] = [];
+  // Messages follow the guest's language (French by default); the staff screen stays in French.
+  const en = raw.language === "en" && !opts.staff;
+  const t = (fr: string, english: string) => (en ? english : fr);
 
   const eventDate = clean(raw.eventDate, 10);
   const d = DateTime.fromISO(eventDate, { zone: opts.zone });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !d.isValid) errors.eventDate = "Choisissez une date.";
-  else if (eventDate < opts.today) errors.eventDate = "Cette date est déjà passée.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !d.isValid) errors.eventDate = t("Choisissez une date.", "Please choose a date.");
+  else if (eventDate < opts.today) errors.eventDate = t("Cette date est déjà passée.", "This date has already passed.");
 
   const alternateDate = clean(raw.alternateDate, 10);
-  if (alternateDate && (!/^\d{4}-\d{2}-\d{2}$/.test(alternateDate) || alternateDate < opts.today)) errors.alternateDate = "Date de rechange invalide.";
+  if (alternateDate && (!/^\d{4}-\d{2}-\d{2}$/.test(alternateDate) || alternateDate < opts.today)) errors.alternateDate = t("Date de rechange invalide.", "Invalid alternate date.");
 
   const arrivalTime = clean(raw.arrivalTime, 5);
-  if (arrivalTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)) errors.arrivalTime = "Heure invalide.";
+  if (arrivalTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)) errors.arrivalTime = t("Heure invalide.", "Invalid time.");
 
   const guestsMin = Number(raw.guestsMin);
   const guestsMax = raw.guestsMax === undefined || raw.guestsMax === "" || raw.guestsMax === null ? guestsMin : Number(raw.guestsMax);
-  if (!Number.isInteger(guestsMin) || guestsMin < 1) errors.guestsMin = "Indiquez le nombre de convives.";
-  else if (!Number.isInteger(guestsMax) || guestsMax < guestsMin) errors.guestsMax = "Le maximum doit être égal ou supérieur au minimum.";
+  if (!Number.isInteger(guestsMin) || guestsMin < 1) errors.guestsMin = t("Indiquez le nombre de convives.", "Please enter the number of guests.");
+  else if (!Number.isInteger(guestsMax) || guestsMax < guestsMin) errors.guestsMax = t("Le maximum doit être égal ou supérieur au minimum.", "The maximum must be equal to or greater than the minimum.");
   else {
     if (guestsMax < GROUP_LIMITS.minGuests)
-      notices.push(`Notre salle privée reçoit les groupes à partir de ${GROUP_LIMITS.minGuests} personnes. Pour un plus petit groupe, vous pouvez réserver une table directement en ligne. Nous étudierons tout de même votre demande.`);
+      notices.push(t(`Notre salle privée reçoit les groupes à partir de ${GROUP_LIMITS.minGuests} personnes. Pour un plus petit groupe, vous pouvez réserver une table directement en ligne. Nous étudierons tout de même votre demande.`,
+        `Our private room welcomes groups of ${GROUP_LIMITS.minGuests} or more. For a smaller party, you can book a table online. We will still review your request.`));
     if (guestsMax > GROUP_LIMITS.maxGuests)
-      notices.push(`Notre salle privée accueille jusqu'à ${GROUP_LIMITS.maxGuests} convives. Nous vous contacterons pour voir les possibilités pour votre groupe.`);
+      notices.push(t(`Notre salle privée accueille jusqu'à ${GROUP_LIMITS.maxGuests} convives. Nous vous contacterons pour voir les possibilités pour votre groupe.`,
+        `Our private room seats up to ${GROUP_LIMITS.maxGuests} guests. We will contact you to explore the options for your group.`));
   }
 
   const eventFormat = clean(raw.eventFormat, 20) as GroupRequestInput["eventFormat"];
-  if (!["souper", "cocktail", "traiteur", "concert", "autre"].includes(eventFormat)) errors.eventFormat = "Choisissez le type d'événement.";
+  if (!["souper", "cocktail", "traiteur", "concert", "autre"].includes(eventFormat)) errors.eventFormat = t("Choisissez le type d'événement.", "Please choose the type of event.");
 
   const drinksRaw = clean(raw.drinks, 20);
   const drinks = (["apportez", "service", "a_discuter"].includes(drinksRaw) ? drinksRaw : undefined) as GroupRequestInput["drinks"];
@@ -95,7 +100,7 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
   const options = (Array.isArray(raw.options) ? raw.options : []).filter((o): o is OptionKey => typeof o === "string" && o in OPTIONS);
 
   const contactName = clean(raw.contactName, 120);
-  if (!contactName) errors.contactName = "Votre nom est requis.";
+  if (!contactName) errors.contactName = t("Votre nom est requis.", "Your name is required.");
   const email = clean(raw.email, 200).toLowerCase();
   const phone = clean(raw.phone, 40);
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -103,28 +108,29 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
 
   const prefsRaw = Array.isArray(raw.contactPrefs) ? raw.contactPrefs : [];
   const contactPrefs = [...new Set(prefsRaw.filter((p): p is ContactPref => typeof p === "string" && p in CONTACT_PREFS))];
-  if (!contactPrefs.length) errors.contactPrefs = "Choisissez au moins une façon de vous joindre.";
+  if (!contactPrefs.length) errors.contactPrefs = t("Choisissez au moins une façon de vous joindre.", "Please choose at least one way to reach you.");
   const callTimeRaw = clean(raw.callTime, 12);
   const callTime = callTimeRaw in CALL_TIMES ? (callTimeRaw as CallTime) : undefined;
-  if (contactPrefs.includes("telephone") && !callTime) errors.callTime = "Indiquez le meilleur moment pour vous appeler.";
+  if (contactPrefs.includes("telephone") && !callTime) errors.callTime = t("Indiquez le meilleur moment pour vous appeler.", "Please tell us the best time to call you.");
   const promoEmail = raw.promoEmail === true;
   const promoSms = raw.promoSms === true;
   if ((contactPrefs.includes("sms") || contactPrefs.includes("telephone") || promoSms) && !phoneOk)
-    errors.phone = "Un numéro de téléphone valide est nécessaire pour vous joindre par téléphone ou par texto.";
+    errors.phone = t("Un numéro de téléphone valide est nécessaire pour vous joindre par téléphone ou par texto.", "A valid phone number is needed to reach you by phone or text.");
   if (opts.staff) {
     // Taken on the phone: a phone number is enough; the offer can be sent once an email is known.
     if (email && !emailOk) errors.email = "Courriel invalide.";
     if (!email && !phone) errors.phone ??= "Un téléphone ou un courriel est nécessaire pour revenir au client.";
     if (raw.consent !== true) errors.consent = "Confirmez que le client accepte d'être recontacté.";
   } else {
-    if (!emailOk) errors.email = "Un courriel valide est requis pour vous envoyer les détails de votre événement.";
-    if (raw.consent !== true) errors.consent = "Votre accord est nécessaire pour que nous puissions traiter votre demande.";
+    if (!emailOk) errors.email = t("Un courriel valide est requis pour vous envoyer les détails de votre événement.", "A valid email is required so we can send you your event details.");
+    if (raw.consent !== true) errors.consent = t("Votre accord est nécessaire pour que nous puissions traiter votre demande.", "Your consent is needed for us to process your request.");
   }
 
   if (d.isValid && !errors.eventDate) {
     const months = d.diff(DateTime.fromISO(opts.today, { zone: opts.zone }), "months").months;
     if (months > GROUP_LIMITS.farAheadMonths)
-      notices.push("Votre événement est dans plus de trois mois : nous confirmerons la date maintenant, et le menu sera finalisé quelques mois avant, selon le marché et la saison.");
+      notices.push(t("Votre événement est dans plus de trois mois : nous confirmerons la date maintenant, et le menu sera finalisé quelques mois avant, selon le marché et la saison.",
+        "Your event is more than three months away: we will confirm the date now, and the menu will be finalized a few months before, based on the market and the season."));
   }
 
   if (Object.keys(errors).length) return { ok: false, errors, notices };

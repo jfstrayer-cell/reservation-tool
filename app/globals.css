@@ -80,6 +80,8 @@ input.date { max-width: 220px; }
 .g-page { max-width: 760px; }
 .g-page h1 { font-family: var(--serif); font-weight: 400; text-align: center; font-size: 2rem; margin: 6px 0 8px; letter-spacing: .03em; }
 .g-logo { height: 72px; }
+.g-lang { text-align: right; margin: 0 0 -8px; font-size: 0.9rem; }
+.g-lang a { color: var(--muted); }
 .g-intro { text-align: center; color: var(--muted); max-width: 600px; margin: 0 auto 18px; line-height: 1.5; }
 .g-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 14px; }
 .g-card fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
