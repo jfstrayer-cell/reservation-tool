@@ -9,13 +9,14 @@
 //   ALERT_TO          who is alerted after 3 failures                  (default: jfstrayer@lesoiseaux.ca)
 //   APP_BASE_URL      public address of the app, for the link to /staff/groupes
 //   REGISTRE_SHEET_ID / JOURNAL_DOC_ID   the Registre (Google Sheets) and the Journal (Google Doc), shared with the app
-//   CALENDAR_ID       the 552 Google calendar, shared with the app (CALENDAR_EVENT_HOURS, default 4; CALENDAR_DEFAULT_TIME, default 18:00)
+//   CALENDAR_ID       the 552 Google calendar; CALENDAR_AS_USER = Workspace user the app acts as (delegation)
+//                     — or, without it, the calendar shared with the app (CALENDAR_EVENT_HOURS, default 4; CALENDAR_DEFAULT_TIME, default 18:00)
 
 import pg from "pg";
 import { AlertFn, Job, JobHandler, JobKind, runDueJobs, RunSummary } from "./jobs.js";
 import { getGroupRequest, GroupRequestRow } from "./groups.js";
 import { buildGroupSheetPdf, contactPrefsLabel, FORMAT_LABELS, frDate, frTime, guestsLabel, promoLabel } from "./groupSheet.js";
-import { appToken, googleApi, Mail, SCOPES, sendGmail } from "./google.js";
+import { appToken, googleApi, Mail, SCOPES, sendGmail, workspaceToken } from "./google.js";
 import { GoogleCalls, RegistreSettings, writeToRegistre } from "./registre.js";
 import { CalendarCalls, CalendarSettings, syncCalendarEvent } from "./calendar.js";
 
@@ -94,9 +95,15 @@ export function calendarSettings(env: Record<string, string | undefined> = proce
   };
 }
 
-/** Real Calendar calls, as the app's own identity (the 552 calendar is shared with it). */
-export function calendarCalls(): CalendarCalls {
-  const token = () => appToken([SCOPES.calendarEvents]);
+/**
+ * Real Calendar calls. With CALENDAR_AS_USER set (e.g. jfstrayer@lesoiseaux.ca), the app acts as that Workspace
+ * user through domain-wide delegation (scope calendar.events), because the domain's policy does not let a
+ * calendar be shared for editing with an address outside lesoiseaux.ca. Without it, the app uses its own
+ * identity (works only if the calendar is shared with it for editing).
+ */
+export function calendarCalls(env: Record<string, string | undefined> = process.env): CalendarCalls {
+  const asUser = env.CALENDAR_AS_USER;
+  const token = () => (asUser ? workspaceToken(asUser, [SCOPES.calendarEvents]) : appToken([SCOPES.calendarEvents]));
   const base = (cal: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events`;
   return {
     async get(cal, id) {
@@ -149,7 +156,7 @@ export function googleCalls(): GoogleCalls {
 export function groupJobHandlers(
   pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail,
   reg: RegistreSettings = registreSettings(process.env, s.zone), google: () => GoogleCalls = googleCalls,
-  cal: CalendarSettings = calendarSettings(process.env, s.zone), calendar: () => CalendarCalls = calendarCalls,
+  cal: CalendarSettings = calendarSettings(process.env, s.zone), calendar: () => CalendarCalls = () => calendarCalls(),
 ): Partial<Record<JobKind, JobHandler>> {
   return {
     calendar_event: async (job: Job) => {

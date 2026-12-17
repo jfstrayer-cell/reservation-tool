@@ -179,21 +179,24 @@ Statuses in /staff/groupes now follow the Registre: Demande → Offre envoyée �
 
 ### Rights (minimum needed)
 
+The domain's sharing policy does not allow giving edit rights on a calendar to an address outside
+lesoiseaux.ca, and the app's own identity is outside (checked on 17 Dec. 2026: the edit options are greyed out).
+So the app writes in the 552 calendar **as JF**, through the same domain-wide delegation as Step 8:
+
 | Right | Where | Why |
 |---|---|---|
-| **« Apporter des modifications aux événements » on the 552 calendar only** | Google Agenda → 552 calendar → Paramètres et partage → Partager avec des personnes précises → `reservation-run@fifth-handbook-515310-b7.iam.gserviceaccount.com` | The app writes in this calendar only. |
+| Domain-wide delegation, scope `https://www.googleapis.com/auth/calendar.events` (added to the same entry as `gmail.send`) | Google Workspace admin console, same entry as Step 8: `https://www.googleapis.com/auth/gmail.send,https://www.googleapis.com/auth/calendar.events` | Lets the app create and update events (not read other data) in the calendars JF can edit. The code only uses `CALENDAR_ID`. |
 | Calendar API enabled | Google Cloud project | To create and update events. |
 
-Limit: without Workspace delegation, the app cannot send personal invitations to Julian and Guillaume. They see
-the events because they follow the 552 calendar. If personal invitations are needed later, that is a Step 8-type
-delegation with the `calendar.events` scope.
+Not recommended: opening the domain's external sharing to "can edit" so the calendar could be shared with the
+app directly; that would loosen the rule for every calendar of the organisation.
 
 ### Commands (Cloud Shell)
 
 ```bash
 gcloud services enable calendar-json.googleapis.com
 gcloud run services update reservation --region=northamerica-northeast1 \
-  --update-env-vars=GROUP_JOBS=registre+calendar_event,CALENDAR_ID=c_e9a3bf10b4cc3ab6e96b487cdcf6f70b97f68c6cf8c14db339430b7e255bc9eb@group.calendar.google.com
+  --update-env-vars=GROUP_JOBS=registre+calendar_event,CALENDAR_AS_USER=jfstrayer@lesoiseaux.ca,CALENDAR_ID=c_e9a3bf10b4cc3ab6e96b487cdcf6f70b97f68c6cf8c14db339430b7e255bc9eb@group.calendar.google.com
 ```
 (keep `email_notify` in `GROUP_JOBS` once Step 8 is done: `email_notify+registre+calendar_event`)
 
