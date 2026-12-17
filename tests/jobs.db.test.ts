@@ -4,7 +4,7 @@ import fs from "node:fs";
 import pg from "pg";
 import { RestaurantConfig } from "../src/config.js";
 import { createPool, migrate, seedRestaurant } from "../src/db.js";
-import { createGroupRequest, validateGroupRequest } from "../src/groups.js";
+import { createGroupRequest, markGroupRequest, validateGroupRequest } from "../src/groups.js";
 import { enabledJobKinds, runDueJobs } from "../src/jobs.js";
 import { groupJobAlert, groupJobHandlers, notifySettings } from "../src/groupJobs.js";
 import type { Mail } from "../src/google.js";
@@ -109,5 +109,20 @@ describe.skipIf(!url)("follow-up queue", () => {
     const res = await runDueJobs(pool, { email_notify: async () => ({ ok: 1 }), drive_folder: async () => { throw new Error("Drive en panne"); } },
       vi.fn(), { onlyRequest: req.id });
     expect(res).toEqual({ done: 1, retrying: 1, failed: 0 });
+  });
+
+  it("a status change puts the calendar job back in the queue so the event follows", async () => {
+    const v = validateGroupRequest(form, { today: "2027-01-10", zone: "America/Toronto" }).value!;
+    const req = await createGroupRequest(pool, restaurantId, v, "formulaire web", ["calendar_event"]);
+    const seen: string[] = [];
+    const handlers = { calendar_event: async () => { const s = (await pool.query("SELECT status FROM group_request WHERE id = $1", [req.id])).rows[0].status; seen.push(s); return { s }; } };
+    await runDueJobs(pool, handlers, vi.fn(), { onlyRequest: req.id });
+    await markGroupRequest(pool, restaurantId, req.id, "confirmee", "test");
+    expect((await job(req.id)).status).toBe("pending");
+    await runDueJobs(pool, handlers, vi.fn(), { onlyRequest: req.id });
+    expect(seen).toEqual(["demande", "confirmee"]);
+    const row = (await pool.query("SELECT status, handled_at FROM group_request WHERE id = $1", [req.id])).rows[0];
+    expect(row.status).toBe("confirmee");
+    expect(row.handled_at).not.toBeNull();
   });
 });

@@ -9,6 +9,7 @@
 //   ALERT_TO          who is alerted after 3 failures                  (default: jfstrayer@lesoiseaux.ca)
 //   APP_BASE_URL      public address of the app, for the link to /staff/groupes
 //   REGISTRE_SHEET_ID / JOURNAL_DOC_ID   the Registre (Google Sheets) and the Journal (Google Doc), shared with the app
+//   CALENDAR_ID       the 552 Google calendar, shared with the app (CALENDAR_EVENT_HOURS, default 4; CALENDAR_DEFAULT_TIME, default 18:00)
 
 import pg from "pg";
 import { AlertFn, Job, JobHandler, JobKind, runDueJobs, RunSummary } from "./jobs.js";
@@ -16,6 +17,7 @@ import { getGroupRequest, GroupRequestRow } from "./groups.js";
 import { buildGroupSheetPdf, contactPrefsLabel, FORMAT_LABELS, frDate, frTime, guestsLabel, promoLabel } from "./groupSheet.js";
 import { appToken, googleApi, Mail, SCOPES, sendGmail } from "./google.js";
 import { GoogleCalls, RegistreSettings, writeToRegistre } from "./registre.js";
+import { CalendarCalls, CalendarSettings, syncCalendarEvent } from "./calendar.js";
 
 const list = (s: string | undefined) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -85,6 +87,33 @@ export function registreSettings(env: Record<string, string | undefined> = proce
   return { sheetId: env.REGISTRE_SHEET_ID ?? "", journalDocId: env.JOURNAL_DOC_ID ?? "", zone };
 }
 
+export function calendarSettings(env: Record<string, string | undefined> = process.env, zone = "America/Toronto"): CalendarSettings {
+  return {
+    calendarId: env.CALENDAR_ID ?? "", zone, baseUrl: (env.APP_BASE_URL || "").replace(/\/$/, ""),
+    durationHours: Number(env.CALENDAR_EVENT_HOURS) || 4, defaultTime: env.CALENDAR_DEFAULT_TIME || "18:00",
+  };
+}
+
+/** Real Calendar calls, as the app's own identity (the 552 calendar is shared with it). */
+export function calendarCalls(): CalendarCalls {
+  const token = () => appToken([SCOPES.calendarEvents]);
+  const base = (cal: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events`;
+  return {
+    async get(cal, id) {
+      const res = await fetch(`${base(cal)}/${id}`, { headers: { Authorization: `Bearer ${await token()}` } });
+      if (res.status === 404 || res.status === 410) return null;
+      if (!res.ok) throw new Error(`Lecture de l'agenda (partagé avec l'app ?) : HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+      return res.json();
+    },
+    async insert(cal, event) {
+      return googleApi(await token(), base(cal), { method: "POST", body: event }, "Création de l'événement (agenda partagé avec l'app ?)");
+    },
+    async patch(cal, id, event) {
+      return googleApi(await token(), `${base(cal)}/${id}`, { method: "PATCH", body: event }, "Mise à jour de l'événement");
+    },
+  };
+}
+
 /** Real Sheets and Docs calls, as the app's own identity (files shared with it). */
 export function googleCalls(): GoogleCalls {
   const token = () => appToken([SCOPES.sheets, SCOPES.docs]);
@@ -120,8 +149,14 @@ export function googleCalls(): GoogleCalls {
 export function groupJobHandlers(
   pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail,
   reg: RegistreSettings = registreSettings(process.env, s.zone), google: () => GoogleCalls = googleCalls,
+  cal: CalendarSettings = calendarSettings(process.env, s.zone), calendar: () => CalendarCalls = calendarCalls,
 ): Partial<Record<JobKind, JobHandler>> {
   return {
+    calendar_event: async (job: Job) => {
+      const r = await getGroupRequest(pool, job.groupRequestId);
+      if (!r) throw new Error("Demande introuvable");
+      return syncCalendarEvent(r, cal, calendar());
+    },
     registre: async (job: Job) => {
       const r = await getGroupRequest(pool, job.groupRequestId);
       if (!r) throw new Error("Demande introuvable");

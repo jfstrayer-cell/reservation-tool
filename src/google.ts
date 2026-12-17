@@ -12,6 +12,7 @@ export const SCOPES = {
   gmailSend: "https://www.googleapis.com/auth/gmail.send",
   sheets: "https://www.googleapis.com/auth/spreadsheets",
   docs: "https://www.googleapis.com/auth/documents",
+  calendarEvents: "https://www.googleapis.com/auth/calendar.events",
 } as const;
 
 const cache = new Map<string, { token: string; exp: number }>();
