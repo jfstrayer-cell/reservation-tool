@@ -13,6 +13,7 @@ interface Req {
 const FORMAT: Record<string, string> = { souper: "Souper servi à table", cocktail: "Cocktail dînatoire", traiteur: "Traiteur externe", concert: "Concert", autre: "Autre" };
 const DRINKS: Record<string, string> = { apportez: "Apportez votre vin", service: "Service du vin", a_discuter: "Boissons à discuter" };
 const OPTIONS: Record<string, string> = { gateau: "gâteau", musiciens: "musique", decoration: "décoration", ecran: "écran/karaoké", verres: "verres", plan_de_table: "plan de table" };
+const STATUS: Record<string, string> = { demande: "Demande", traitee: "Offre envoyée", confirmee: "Confirmée", annulee: "Annulée" };
 const PREFS: Record<string, string> = { courriel: "courriel", sms: "texto", telephone: "téléphone" };
 const CALL: Record<string, string> = { matin: "le matin", midi: "le midi", apres_midi: "l’après-midi", soir: "le soir" };
 const fmtDate = (d: string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
@@ -34,7 +35,7 @@ export default function GroupRequests() {
   }
   useEffect(() => { load(); }, []);
 
-  async function mark(id: string, status: "traitee" | "demande") {
+  async function mark(id: string, status: "demande" | "traitee" | "confirmee" | "annulee") {
     await fetch(`/api/staff/groups/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
     load();
   }
@@ -77,14 +78,16 @@ export default function GroupRequests() {
                 {r.message && <div className="notes">{r.message}</div>}
               </div>
               <div className="buttons" style={{ gridColumn: "1 / -1" }}>
-                {waiting ? (
-                  <>
-                    <span className={`badge ${h >= 48 ? "late" : h >= 24 ? "noshow" : "seated"}`}>Reçue il y a {h < 1 ? "moins d’une heure" : `${h} h`}</span>
-                    <button className="ok" onClick={() => mark(r.id, "traitee")}>Offre envoyée</button>
-                  </>
-                ) : (
-                  <button className="ghost" onClick={() => mark(r.id, "demande")}>Remettre en attente</button>
+                {waiting && (
+                  <span className={`badge ${h >= 48 ? "late" : h >= 24 ? "noshow" : "seated"}`}>Reçue il y a {h < 1 ? "moins d’une heure" : `${h} h`}</span>
                 )}
+                {!waiting && <span className="badge">{STATUS[r.status] ?? r.status}</span>}
+                {r.status === "demande" && <button className="ok" onClick={() => mark(r.id, "traitee")}>Offre envoyée</button>}
+                {r.status === "traitee" && <button className="ok" onClick={() => mark(r.id, "confirmee")}>Confirmée</button>}
+                {(r.status === "demande" || r.status === "traitee" || r.status === "confirmee") && (
+                  <button className="ghost" onClick={() => { if (window.confirm("Marquer cette demande comme annulée ?")) mark(r.id, "annulee"); }}>Annulée</button>
+                )}
+                {r.status !== "demande" && <button className="ghost" onClick={() => mark(r.id, r.status === "confirmee" ? "traitee" : "demande")}>Revenir en arrière</button>}
               </div>
             </li>
           );

@@ -233,11 +233,20 @@ export async function listGroupRequests(pool: pg.Pool, restaurantId: string): Pr
   return rows.map(toRow);
 }
 
-export async function markGroupRequest(pool: pg.Pool, restaurantId: string, id: string, status: "traitee" | "demande", by: string) {
+export const GROUP_STATUSES = ["demande", "traitee", "confirmee", "annulee"] as const;
+export type GroupStatus = (typeof GROUP_STATUSES)[number];
+
+/** Changes a request's status. If it has a calendar event, the event is queued to follow the new status. */
+export async function markGroupRequest(pool: pg.Pool, restaurantId: string, id: string, status: GroupStatus, by: string) {
   const res = await pool.query(
-    `UPDATE group_request SET status = $3, handled_at = CASE WHEN $3 = 'traitee' THEN now() ELSE NULL END, handled_by = $4
+    `UPDATE group_request SET status = $3, handled_at = CASE WHEN $3 = 'demande' THEN NULL ELSE coalesce(handled_at, now()) END, handled_by = $4
       WHERE id = $1 AND restaurant_id = $2`,
     [id, restaurantId, status, by],
   );
   if (res.rowCount === 0) throw new Error("Demande introuvable");
+  await pool.query(
+    `UPDATE group_request_job SET status = 'pending', attempts = 0, next_run_at = now(), alerted_at = NULL, last_error = NULL, updated_at = now()
+      WHERE group_request_id = $1 AND kind = 'calendar_event'`,
+    [id],
+  );
 }

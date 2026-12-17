@@ -167,6 +167,36 @@ gcloud run services update reservation --region=northamerica-northeast1 \
 `--env-vars-file` (a comma inside one variable would be read as a new variable). To switch on the Registre
 only (before the email rights are ready): `GROUP_JOBS=registre`.
 
+## Step 10 — Event in the 552 Google calendar, following the request's status
+
+What it does: for each group request, an event in the 552 calendar at the requested date and time (18 h if
+none was given), lasting 4 h: « [DEMANDE] Groupe de [nb] — [occasion] — [nom] », tentative, orange, with all
+the sheet's details and the link to /staff/groupes. When staff mark the request in /staff/groupes:
+**Confirmée** → « [CONFIRMÉ] », green; **Annulée** → « [ANNULÉ] », grey, shown as free. The event id comes from
+the request, so a retry never creates a second event.
+
+Statuses in /staff/groupes now follow the Registre: Demande → Offre envoyée → Confirmée, and Annulée.
+
+### Rights (minimum needed)
+
+| Right | Where | Why |
+|---|---|---|
+| **« Apporter des modifications aux événements » on the 552 calendar only** | Google Agenda → 552 calendar → Paramètres et partage → Partager avec des personnes précises → `reservation-run@fifth-handbook-515310-b7.iam.gserviceaccount.com` | The app writes in this calendar only. |
+| Calendar API enabled | Google Cloud project | To create and update events. |
+
+Limit: without Workspace delegation, the app cannot send personal invitations to Julian and Guillaume. They see
+the events because they follow the 552 calendar. If personal invitations are needed later, that is a Step 8-type
+delegation with the `calendar.events` scope.
+
+### Commands (Cloud Shell)
+
+```bash
+gcloud services enable calendar-json.googleapis.com
+gcloud run services update reservation --region=northamerica-northeast1 \
+  --update-env-vars=GROUP_JOBS=registre+calendar_event,CALENDAR_ID=c_e9a3bf10b4cc3ab6e96b487cdcf6f70b97f68c6cf8c14db339430b7e255bc9eb@group.calendar.google.com
+```
+(keep `email_notify` in `GROUP_JOBS` once Step 8 is done: `email_notify+registre+calendar_event`)
+
 ## Later (not needed for the first test)
 
 - `reserver.lesoiseaux.ca` pointing to the app (DNS record at your domain provider).
