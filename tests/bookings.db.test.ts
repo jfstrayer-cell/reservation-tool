@@ -129,11 +129,11 @@ describe.skipIf(!url)("bookings in the database", () => {
   });
 
   it("a group request is stored with its Registre ID and can be marked as handled", async () => {
-    const v = validateGroupRequest({ eventDate: "2027-03-12", guestsMin: 20, eventFormat: "souper", drinks: "service", contactName: "Camille Roy", email: "c@exemple.ca", consent: true }, { today: "2027-01-10", zone: "America/Toronto" });
+    const v = validateGroupRequest({ eventDate: "2027-03-12", guestsMin: 20, eventFormat: "souper", contactName: "Camille Roy", email: "c@exemple.ca", consent: true, contactPrefs: ["telephone"], phone: "514 555-1234", callTime: "midi", promoEmail: true }, { today: "2027-01-10", zone: "America/Toronto" });
     const made = await createGroupRequest(pool, restaurantId, v.value!);
     expect(made.registreId).toBe("2027-03-12-ROY");
     let list = await listGroupRequests(pool, restaurantId);
-    expect(list[0]).toMatchObject({ contactName: "Camille Roy", guestsMin: 20, guestsMax: 20, status: "demande", drinks: "service" });
+    expect(list[0]).toMatchObject({ contactName: "Camille Roy", guestsMin: 20, guestsMax: 20, status: "demande", drinks: null, contactPrefs: ["telephone"], callTime: "midi", promoEmail: true, promoSms: false });
     await markGroupRequest(pool, restaurantId, made.id, "traitee", "staff");
     list = await listGroupRequests(pool, restaurantId);
     expect(list[0].status).toBe("traitee");
