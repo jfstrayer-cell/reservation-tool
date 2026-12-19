@@ -8,6 +8,14 @@ const base = {
 const ctx = { today: "2027-01-10", zone: "America/Toronto" };
 
 describe("group request form", () => {
+  it("answers in English when the request comes from the English form", () => {
+    const r = validateGroupRequest({ language: "en" }, ctx);
+    expect(r.errors.contactName).toBe("Your name is required.");
+    expect(r.errors.eventDate).toBe("Please choose a date.");
+    const ok = validateGroupRequest({ ...base, language: "en" }, ctx);
+    expect(ok.value?.language).toBe("en");
+    expect(validateGroupRequest({ language: "en" }, { ...ctx, staff: true }).errors.contactName).toBe("Votre nom est requis.");
+  });
   it("accepts a normal request and cleans it", () => {
     const r = validateGroupRequest({ ...base, options: ["gateau", "nope"] }, ctx);
     expect(r.ok).toBe(true);
