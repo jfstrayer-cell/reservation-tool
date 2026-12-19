@@ -60,6 +60,7 @@ export function notificationBody(r: GroupRequestRow, s: NotifySettings): string 
     `Téléphone : ${r.phone ?? "—"}`,
     `Préfère être joint par : ${contactPrefsLabel(r)}`,
     `Promotions : ${promoLabel(r)}`,
+    ...(r.language === "en" ? ["Langue du client : anglais (demande faite sur le site en anglais)"] : []),
   ];
   if (r.dietaryNotes) lines.push("", `Allergies : ${r.dietaryNotes}`);
   if (r.message) lines.push("", "Message du client :", r.message);
