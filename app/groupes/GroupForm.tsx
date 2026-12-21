@@ -104,7 +104,7 @@ export default function GroupForm({ today, mode = "guest" }: { today: string; mo
       <fieldset>
         <legend>Formule</legend>
         <div className="g-choices">
-          {[["souper", "Souper servi à table"], ["cocktail", "Cocktail dînatoire (bouchées)"], ["traiteur", "Avec votre traiteur"], ["concert", "Concert"], ["autre", "Autre"]].map(([v, l]) => (
+          {[["souper", "Souper servi à table"], ["traiteur", "Avec votre traiteur"], ["concert", "Concert"], ["autre", "Autre"]].map(([v, l]) => (
             <label key={v} className={f.eventFormat === v ? "g-choice on" : "g-choice"}><input type="radio" name="format" checked={f.eventFormat === v} onChange={() => setF({ ...f, eventFormat: v })} />{l}</label>
           ))}
         </div>

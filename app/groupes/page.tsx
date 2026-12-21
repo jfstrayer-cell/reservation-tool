@@ -12,8 +12,8 @@ export default async function GroupsPage() {
       {r.config.brand?.logo && <img className="logo g-logo" src={r.config.brand.logo} alt={r.config.restaurant.name} />}
       <h1>Groupes et salle privée</h1>
       <p className="g-intro">
-        Notre salle privée du 552, avenue Duluth Est, reçoit les groupes de 8 à 35 convives : soupers, cocktails dînatoires,
-        réceptions avec votre traiteur, concerts. Parlez-nous de votre événement : notre équipe vous contacte pour en discuter
+        Notre salle privée du 552, avenue Duluth Est, reçoit les groupes de 8 à 35 convives : soupers, réceptions avec
+        votre traiteur, concerts. Parlez-nous de votre événement : notre équipe vous contacte pour en discuter
         et confirmer votre réservation. Aucun paiement n’est demandé pour envoyer une demande.
       </p>
       <GroupForm today={todayIn(r.config.restaurant.timeZone)} />

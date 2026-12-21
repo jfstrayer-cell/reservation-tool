@@ -87,7 +87,8 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
   }
 
   const eventFormat = clean(raw.eventFormat, 20) as GroupRequestInput["eventFormat"];
-  if (!["souper", "cocktail", "traiteur", "concert", "autre"].includes(eventFormat)) errors.eventFormat = "Choisissez le type d'événement.";
+  // "cocktail" (bouchées) retiré du formulaire à la demande du chef (déc. 2026) ; gardé dans le type pour les demandes déjà reçues.
+  if (!["souper", "traiteur", "concert", "autre"].includes(eventFormat)) errors.eventFormat = "Choisissez le type d'événement.";
 
   const drinksRaw = clean(raw.drinks, 20);
   const drinks = (["apportez", "service", "a_discuter"].includes(drinksRaw) ? drinksRaw : undefined) as GroupRequestInput["drinks"];
