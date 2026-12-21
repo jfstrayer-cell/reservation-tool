@@ -203,11 +203,26 @@ gcloud run services update reservation --region=northamerica-northeast1 \
 ## Later (not needed for the first test)
 
 - `reserver.lesoiseaux.ca` pointing to the app (DNS record at your domain provider).
-- Automatic deploy from GitHub after each merge.
 - `--min-instances=1` before the switch from Spectra, so the first request of the evening never waits for a cold start (adds a few dollars a month).
 - Uptime alert to JF's phone using `/api/health`.
 
-## Updating the app after a merge (until automatic deploys are set up)
+## Step 10 — Automatic deploy after each merge
+
+What it does: when a pull request is merged into `main` and the tests (CI) pass, GitHub deploys the new
+version to Cloud Run and checks `/api/health`. The service's settings (secrets, variables, database) are kept.
+No key file: GitHub proves its identity to Google (Workload Identity Federation), and only this repository's
+`main` branch is accepted. The deploying identity (`github-deploy@…`) can deploy the app but cannot read secrets.
+
+Once, in Cloud Shell:
+```bash
+cd ~/reservation-tool && git pull && bash scripts/setup-auto-deploy.sh
+```
+Expect at the end: `OK : déploiement automatique activé`, and a first deploy running in GitHub → Actions.
+
+To pause automatic deploys: `gh variable set AUTO_DEPLOY --body false --repo jfstrayer-cell/reservation-tool`.
+To redeploy by hand: GitHub → Actions → Deploy → Run workflow, or the command below.
+
+## Updating the app by hand (if automatic deploys are paused)
 
 ```bash
 cd ~/reservation-tool && git pull && gcloud run deploy reservation --source . --region=northamerica-northeast1

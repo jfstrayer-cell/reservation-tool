@@ -1,0 +1,42 @@
+name: Deploy
+# Met le site en ligne (Cloud Run, Montréal) après chaque fusion dans main, seulement si les tests (CI) ont passé.
+# Aucune clé stockée : GitHub prouve son identité à Google (Workload Identity Federation), limité à ce dépôt.
+# Inactif tant que la variable de dépôt AUTO_DEPLOY ne vaut pas "true" (voir docs/02-deployment.md, Step 10).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: >-
+      vars.AUTO_DEPLOY == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/291649968689/locations/global/workloadIdentityPools/github/providers/reservation-tool
+          service_account: github-deploy@fifth-handbook-515310-b7.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      # Les réglages existants du service (secrets, variables, base de données) sont conservés.
+      - run: gcloud run deploy reservation --source . --region=northamerica-northeast1 --project=fifth-handbook-515310-b7 --quiet
+      - name: Vérification
+        run: |
+          URL=$(gcloud run services describe reservation --region=northamerica-northeast1 --project=fifth-handbook-515310-b7 --format='value(status.url)')
+          for i in 1 2 3 4 5; do curl -fsS "$URL/api/health" && exit 0; sleep 10; done
+          echo "La nouvelle version ne répond pas sur /api/health" && exit 1
