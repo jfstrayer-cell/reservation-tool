@@ -25,6 +25,12 @@ for ROLE in roles/run.developer roles/cloudbuild.builds.editor roles/artifactreg
   gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$SA --role=$ROLE --condition=None >/dev/null
 done
 gcloud iam service-accounts add-iam-policy-binding $RUN_SA --member=serviceAccount:$SA --role=roles/iam.serviceAccountUser >/dev/null
+# Le build (--source) roule sous le compte de build par défaut du projet : il lui faut le rôle Cloud Run Builder,
+# et github-deploy doit pouvoir l'utiliser (ajouté le 22 déc. 2026 après un premier échec « default service account is missing required IAM permissions »).
+BUILD_SA=$(gcloud builds get-default-service-account --format='value(serviceAccountEmail)' 2>/dev/null | sed 's#.*/##')
+BUILD_SA=${BUILD_SA:-${NUM}-compute@developer.gserviceaccount.com}
+gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$BUILD_SA --role=roles/run.builder --condition=None >/dev/null
+gcloud iam service-accounts add-iam-policy-binding $BUILD_SA --member=serviceAccount:$SA --role=roles/iam.serviceAccountUser >/dev/null
 gcloud iam service-accounts add-iam-policy-binding $SA --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/${NUM}/locations/global/workloadIdentityPools/github/attribute.repository/${REPO}" >/dev/null
 

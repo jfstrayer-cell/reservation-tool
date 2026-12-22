@@ -75,7 +75,7 @@ export default function GroupForm({ today, mode = "guest" }: { today: string; mo
         <p>{staff ? "Elle apparaît dans les demandes de groupe. Vous pouvez dire au client que l’équipe le contactera d’ici 48 heures pour faire le suivi." : `Aucun paiement n’est demandé à cette étape. Notre équipe vous contactera d’ici 48 heures${prefs.length ? ` par ${PREFS.filter(([k]) => prefs.includes(k)).map(([k]) => SHORT[k]).join(prefs.length > 2 ? ", " : " ou ").replace(/, ([^,]*)$/, " ou $1")}` : ""} pour faire le suivi et confirmer votre réservation.`}</p>
         {done.notices.map((n) => <p key={n} className="g-notice">{n}</p>)}
         {done.reference && <p className="muted">Référence : {done.reference}</p>}
-        {staff ? <p><a href="/staff/groupes">Voir les demandes de groupe</a> · <a href="/staff">Retour aux réservations</a></p> : <p className="muted">Une question d’ici là ? 514 849-8844 · info@lesoiseaux.ca</p>}
+        {staff ? <p><a href="/staff/groupes">Voir les demandes de groupe</a> · <a href="/staff">Retour aux réservations</a></p> : <p className="muted">Une question d’ici là ? <a href="tel:+15148498844">514 849-8844</a> · <a href="mailto:info@lesoiseaux.ca">info@lesoiseaux.ca</a></p>}
       </section>
     );
   }

@@ -123,6 +123,9 @@ cd ~/reservation-tool && git pull && gcloud run deploy reservation --source . --
   --update-env-vars=GROUP_JOBS=email_notify,GROUP_NOTIFY_TO=jfstrayer@lesoiseaux.ca,MAIL_FROM=jfstrayer@lesoiseaux.ca,ALERT_TO=jfstrayer@lesoiseaux.ca,APP_BASE_URL=https://reservation-291649968689.northamerica-northeast1.run.app \
   --update-secrets=JOBS_TOKEN=JOBS_TOKEN:latest
 ```
+Current setting (22 Dec. 2026): `GROUP_JOBS=registre+email_notify`, `GROUP_NOTIFY_TO=info@lesoiseaux.ca` (lands in JF's Gmail);
+`MAIL_FROM` stays `jfstrayer@lesoiseaux.ca` (delegation can only send as a real user, not an alias such as info@).
+
 To add Julian later, change only the setting (no new code):
 `gcloud run services update reservation --region=$REGION --update-env-vars=GROUP_NOTIFY_TO=julian@lesoiseaux.ca,GROUP_NOTIFY_CC=jfstrayer@lesoiseaux.ca`
 
