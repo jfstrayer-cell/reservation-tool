@@ -12,7 +12,8 @@ export const GROUP_LIMITS = { minGuests: 8, maxGuests: 35, idealMin: 25, idealMa
 
 export const OPTIONS = {
   gateau: "Gâteau apporté",
-  musiciens: "Musique ou musiciens",
+  musiciens: "Musiciens en direct (cachet des artistes)",
+  musique_perso: "Musique du groupe (liste de lecture, DJ)",
   decoration: "Décoration par le groupe",
   ecran: "Écran ou karaoké",
   verres: "Verres de dégustation",
@@ -90,8 +91,9 @@ export function validateGroupRequest(raw: Record<string, unknown>, opts: { today
   }
 
   const eventFormat = clean(raw.eventFormat, 20) as GroupRequestInput["eventFormat"];
-  // "cocktail" (bouchées) retiré du formulaire à la demande du chef (déc. 2026) ; gardé dans le type pour les demandes déjà reçues.
-  if (!["souper", "traiteur", "concert", "autre"].includes(eventFormat)) errors.eventFormat = t("Choisissez le type d'événement.", "Please choose the type of event.");
+  // "cocktail" (bouchées) retiré à la demande du chef et "concert" retiré à la demande de JF (déc. 2026) : les musiciens
+  // sont une option (cachet des artistes), distincte de la musique de l'organisateur. Gardés dans le type pour les demandes déjà reçues.
+  if (!["souper", "traiteur", "autre"].includes(eventFormat)) errors.eventFormat = t("Choisissez le type d'événement.", "Please choose the type of event.");
 
   const drinksRaw = clean(raw.drinks, 20);
   const drinks = (["apportez", "service", "a_discuter"].includes(drinksRaw) ? drinksRaw : undefined) as GroupRequestInput["drinks"];
