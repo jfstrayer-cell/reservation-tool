@@ -96,8 +96,44 @@ pour produire les rapports les plus complets possible, avant de décider de l'ab
 | Sécurité des données (« AI conscious ») | Protéger les clients quand des IA lisent et écrivent | Loi 25 (consentement, finalité, conservation) ; données minimales envoyées aux modèles ; aucune donnée de paiement ; défense contre les injections de consignes dans les messages entrants ; journal de chaque action d'agent ; une personne valide tout envoi ou changement important |
 
 Principe commun : une seule boîte de réception pour tous les canaux, rattachée à la fiche du client et, pour les
-groupes, au Registre ; les agents préparent, une personne valide. Ordre proposé : texto et Messenger d'abord (le plus
-de demandes manquées aujourd'hui), puis WhatsApp, puis la voix ; référencement IA en parallèle (peu coûteux).
+groupes, au Registre ; les agents préparent, une personne valide.
+
+**Deux phases (JF, 23 déc. 2026)** : (1) optimiser l'écrit (chat : texto, Messenger, WhatsApp, courriel, formulaire,
+assistants IA) ; (2) ajouter la voix (FR, EN et autres langues) sur le même moteur. Le référencement IA avance en
+parallèle : il coûte peu.
+
+**Crédibilité** : le module des groupes vise plus de 90 % des demandes traitées automatiquement (brouillon, dossier,
+pièces, agenda), en s'appuyant sur les groupes de 2026 et des six dernières années. À mesurer avant de l'annoncer :
+part des demandes dont le brouillon est envoyé sans retouche de fond, délai de première réponse, demandes omises.
+
+#### Programmes des IA pour les petits commerces (à vérifier un par un, ils changent vite)
+| IA | Ce qui existe (déc. 2026) | Pour Les Oiseaux |
+|---|---|---|
+| ChatGPT (OpenAI) | « Businesses in ChatGPT » / Business Hub (fiche, statistiques, agents ; bêta) et programme ChatGPT pour petites entreprises | Revendication déjà amorcée ; en déc. 2026, les restaurants ne peuvent réclamer qu'une fiche existante aux États-Unis : surveiller l'ouverture au Canada |
+| Claude (Anthropic) | Claude for Small Business (connecteurs QuickBooks, Google Workspace, Canva, etc., dans Cowork) | Outil de travail interne (déjà en usage) plutôt que référencement |
+| Gemini (Google) | Fiche d'établissement Google (Business Profile), reprise par la recherche, Maps et les fonctions IA de Google | Priorité : fiche Google complète et à jour |
+| Apple (Siri, Apple Intelligence, Plans) | Apple Business Connect (fiche Plans, Siri, Messages, Wallet) | À réclamer ou vérifier |
+| Grok (xAI), Mistral (Le Chat), Copilot, Perplexity | Pas de programme de fiche connu à ce jour ; ils lisent le Web | Site clair, données structurées, llms.txt, menus en texte |
+| Ollama, Qwen | Modèles et outils à faire tourner soi-même, pas des programmes de référencement | Pertinents pour le serveur IA local avec Mikael (ci-dessous) |
+
+#### Références d'emplacement (cohérentes partout)
+Les Oiseaux de Passage · 554–552, avenue Duluth Est · Le Plateau-Mont-Royal · Montréal (Québec) · Canada. Mêmes nom,
+adresse, téléphone et heures dans le site (schema.org Restaurant avec adresse, géolocalisation et quartier), Google,
+Apple, ChatGPT, Tripadvisor et les réseaux sociaux ; mots clés de quartier : Plateau, avenue Duluth, terrasse, apportez
+votre vin, salle privée.
+
+#### Cadence des mises à jour
+- **Annuelles** (janvier, ou au changement) : description, catégories, heures de base, prix de l'année (groupes,
+  table d'hôte), photos de fond, fiches des plateformes IA, données structurées du site.
+- **Périodiques** (à chaque changement ou selon le calendrier de Magali) : menu du moment, carte des boissons, heures
+  des Fêtes et fermetures, concerts et événements, offres de saison (janvier-février), publications sur les réseaux
+  sociaux (Camille). Chaque mise à jour périodique part du calendrier commun et s'enchaîne : site → fiches Google,
+  Apple et ChatGPT → réseaux sociaux.
+
+#### Serveur IA local (Mixed-Methods, avec Mikael)
+Projet toujours actif ; mise en service prévue début janvier, février au plus tard. Usages visés : tâches sur des
+données sensibles sans les envoyer à un service externe (modèles ouverts, ex. avec Ollama ou Qwen), traitement en
+lot des historiques de groupes. Agent distinct pour ce chantier.
 
 ### 4.4 Avant d'ouvrir l'outil à d'autres restaurants
 Inchangé depuis la v0.2 : confirmations et rappels (texto ou courriel), avis Google après la visite, CRM avec
