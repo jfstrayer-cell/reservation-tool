@@ -1,31 +1,22 @@
-"use client";
+import type { Metadata } from "next";
+import { groupesMetadata } from "../groupes/metadata";
+import LoginForm from "./LoginForm";
 
-import { useState } from "react";
+// Where to go once the code is entered. Fixed list: never an address taken from the link.
+const NEXT: Record<string, string> = { groupe: "/staff/groupes/nouvelle", demandes: "/staff/groupes" };
 
-export default function Login() {
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+type Props = { searchParams: Promise<{ next?: string | string[] }> };
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const res = await fetch("/api/staff/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
-    setBusy(false);
-    if (res.ok) window.location.href = "/staff";
-    else setError((await res.json().catch(() => ({}))).message ?? "Erreur");
-  }
+async function destination({ searchParams }: Props): Promise<string | undefined> {
+  const { next } = await searchParams;
+  return typeof next === "string" && Object.hasOwn(NEXT, next) ? NEXT[next] : undefined;
+}
 
-  return (
-    <main className="wrap login">
-      <img className="logo" src="/brand/les-oiseaux.svg" alt="Les Oiseaux de Passage" />
-      <h1>Réservations</h1>
-      <p className="muted">Entrez le code de l’équipe. Cet appareil restera connecté 30 jours.</p>
-      <form onSubmit={submit}>
-        <input autoFocus type="password" inputMode="numeric" placeholder="Code" value={pin} onChange={(e) => setPin(e.target.value)} />
-        <button className="primary" disabled={busy || !pin}>Entrer</button>
-      </form>
-      {error && <div className="error" role="alert">{error}</div>}
-    </main>
-  );
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  return (await destination(props)) ? groupesMetadata : {};
+}
+
+export default async function LoginPage(props: Props) {
+  const next = await destination(props);
+  return <LoginForm next={next ?? "/staff"} title={next ? "Groupes 552" : "Réservations"} />;
 }
