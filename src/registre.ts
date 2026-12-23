@@ -11,12 +11,12 @@ import type { GroupRequestRow } from "./groups.js";
 import { OPTIONS } from "./groups.js";
 import { contactPrefsLabel, FORMAT_LABELS, frDate, frTime, guestsLabel, promoLabel } from "./groupSheet.js";
 
-/** Registre columns A–AC, in the sheet's order (row 1 of the Registre tab). */
+/** Registre columns A–AD, in the sheet's order (row 1 of the Registre tab). AD « Langue » added 23 Dec. 2026. */
 export const REGISTRE_COLUMNS = [
   "ID", "Date", "Moment", "Client / organisme", "Contact", "Courriel", "Téléphone", "Formule", "Menu et prix", "Convives prévus",
   "Statut", "Offre envoyée le", "Offre approuvée le", "200 $ payés le", "J-15", "Relance J-15 créée le", "J-7", "Relance J-7 créée le",
   "Convives confirmés", "Allergies / demandes spéciales", "Fiche", "Notes", "Salle", "Source de la demande", "Options demandées",
-  "Prochaine action (à valider par JF)", "Fil Gmail (ID)", "Dernier échange le", "Dossier du groupe",
+  "Prochaine action (à valider par JF)", "Fil Gmail (ID)", "Dernier échange le", "Dossier du groupe", "Langue",
 ] as const;
 
 const optionLabels = (r: GroupRequestRow) => r.options.map((o) => (OPTIONS as Record<string, string>)[o] ?? o).join(", ");
@@ -61,6 +61,8 @@ export function registreRow(r: GroupRequestRow, zone: string): string[] {
     "Fil Gmail (ID)": "",
     "Dernier échange le": received.toISODate()!,
     "Dossier du groupe": "",
+    // Language of the request (FR, EN, and later any other code), so the team answers in the guest's language.
+    "Langue": (r.language || "fr").toUpperCase(),
   };
   return REGISTRE_COLUMNS.map((c) => cells[c]);
 }
@@ -128,7 +130,7 @@ export async function writeToRegistre(r: GroupRequestRow, s: RegistreSettings, g
   const existing = (await g.getValues(s.sheetId, "Registre!A:V")).find((row) => (row[0] ?? "").trim() === r.registreId);
   const exists = Boolean(existing);
   const ours = Boolean(existing && (existing[notesCol] ?? "").startsWith(mine[notesCol].split(".")[0]));
-  if (!exists) result.registreRange = await g.appendRow(s.sheetId, "Registre!A:AC", mine);
+  if (!exists) result.registreRange = await g.appendRow(s.sheetId, "Registre!A:AD", mine);
   result.registre = !exists ? "ajouté" : ours ? "déjà ajouté (nouvel essai)" : "ID déjà présent : aucune ligne ajoutée";
 
   // 2. Échanges: only if this request's line is not already there (same ID, date and subject).
