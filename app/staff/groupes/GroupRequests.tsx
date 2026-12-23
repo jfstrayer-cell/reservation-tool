@@ -12,7 +12,7 @@ interface Req {
 
 const FORMAT: Record<string, string> = { souper: "Souper servi à table", cocktail: "Cocktail dînatoire", traiteur: "Traiteur externe", concert: "Concert", autre: "Autre" };
 const DRINKS: Record<string, string> = { apportez: "Apportez votre vin", service: "Service du vin", a_discuter: "Boissons à discuter" };
-const OPTIONS: Record<string, string> = { gateau: "gâteau", musiciens: "musique", decoration: "décoration", ecran: "écran/karaoké", verres: "verres", plan_de_table: "plan de table" };
+const OPTIONS: Record<string, string> = { gateau: "gâteau", musiciens: "musiciens (cachet)", musique_perso: "musique perso", decoration: "décoration", ecran: "écran/karaoké", verres: "verres", plan_de_table: "plan de table" };
 const STATUS: Record<string, string> = { demande: "Demande", traitee: "Offre envoyée", confirmee: "Confirmée", annulee: "Annulée" };
 const PREFS: Record<string, string> = { courriel: "courriel", sms: "texto", telephone: "téléphone" };
 const CALL: Record<string, string> = { matin: "le matin", midi: "le midi", apres_midi: "l’après-midi", soir: "le soir" };

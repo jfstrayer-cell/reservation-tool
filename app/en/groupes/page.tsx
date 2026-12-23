@@ -18,7 +18,7 @@ export default async function GroupsPageEn() {
       <h1>Groups and private room</h1>
       <p className="g-intro">
         Our private room at 552 Duluth Avenue East welcomes groups of 8 to 35 guests: dinners, receptions with
-        your own caterer, concerts. Tell us about your event: our team will contact you to discuss it and confirm
+        your own caterer, with or without live musicians. Tell us about your event: our team will contact you to discuss it and confirm
         your booking. No payment is required to send a request.
       </p>
       <GroupForm today={todayIn(r.config.restaurant.timeZone)} lang="en" />

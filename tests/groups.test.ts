@@ -78,4 +78,10 @@ describe("group request form", () => {
   it("no longer accepts the cocktail (bouchées) format", () => {
     expect(validateGroupRequest({ ...base, eventFormat: "cocktail" }, ctx).errors.eventFormat).toBeTruthy();
   });
+
+  it("no longer accepts the concert format; live musicians and the group's own music are two separate options", () => {
+    expect(validateGroupRequest({ ...base, eventFormat: "concert" }, ctx).errors.eventFormat).toBeTruthy();
+    const r = validateGroupRequest({ ...base, options: ["musiciens", "musique_perso"] }, ctx);
+    expect(r.value?.options).toEqual(["musiciens", "musique_perso"]);
+  });
 });

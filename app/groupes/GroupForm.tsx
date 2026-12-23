@@ -7,7 +7,8 @@ export type Lang = "fr" | "en";
 const OPTIONS_BY_LANG: Record<Lang, [string, string][]> = {
   fr: [
     ["gateau", "Gâteau apporté"],
-    ["musiciens", "Musique ou musiciens"],
+    ["musiciens", "Musiciens en direct (cachet des artistes)"],
+    ["musique_perso", "Votre propre musique (liste de lecture, DJ)"],
     ["decoration", "Décoration par le groupe"],
     ["ecran", "Écran ou karaoké"],
     ["verres", "Verres de dégustation"],
@@ -15,7 +16,8 @@ const OPTIONS_BY_LANG: Record<Lang, [string, string][]> = {
   ],
   en: [
     ["gateau", "Bringing a cake"],
-    ["musiciens", "Music or musicians"],
+    ["musiciens", "Live musicians (artists’ fee)"],
+    ["musique_perso", "Your own music (playlist, DJ)"],
     ["decoration", "Decorations by the group"],
     ["ecran", "Screen or karaoke"],
     ["verres", "Tasting glasses"],
@@ -40,8 +42,8 @@ const CALL_TIMES_BY_LANG: Record<Lang, [string, string][]> = {
   en: [["matin", "Morning"], ["midi", "Noon"], ["apres_midi", "Afternoon"], ["soir", "Evening"]],
 };
 const FORMATS_BY_LANG: Record<Lang, [string, string][]> = {
-  fr: [["souper", "Souper servi à table"], ["traiteur", "Avec votre traiteur"], ["concert", "Concert"], ["autre", "Autre"]],
-  en: [["souper", "Seated dinner"], ["traiteur", "With your own caterer"], ["concert", "Concert"], ["autre", "Other"]],
+  fr: [["souper", "Souper servi à table"], ["traiteur", "Avec votre traiteur"], ["autre", "Autre"]],
+  en: [["souper", "Seated dinner"], ["traiteur", "With your own caterer"], ["autre", "Other"]],
 };
 
 // Guest-facing wording. The staff screen stays in French.
