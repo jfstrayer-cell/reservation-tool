@@ -44,7 +44,7 @@ export function notifySettings(env: Record<string, string | undefined> = process
 }
 
 export function notificationSubject(r: GroupRequestRow): string {
-  return `Nouvelle demande de groupe — ${frDate(r.eventDate)} — ${guestsLabel(r)} convives — ${r.contactName}`;
+  return `${r.language === "en" ? "[EN] " : ""}Nouvelle demande de groupe — ${frDate(r.eventDate)} — ${guestsLabel(r)} convives — ${r.contactName}`;
 }
 
 export function notificationBody(r: GroupRequestRow, s: NotifySettings): string {
@@ -55,7 +55,7 @@ export function notificationBody(r: GroupRequestRow, s: NotifySettings): string 
     `Convives : ${guestsLabel(r)}`,
     `Formule : ${FORMAT_LABELS[r.eventFormat] ?? r.eventFormat}${r.occasion ? ` — ${r.occasion}` : ""}`,
     "",
-    `Client : ${r.contactName}${r.organisation ? ` (${r.organisation})` : ""}`,
+    `Client : ${r.contactName}${r.organisation ? ` (${r.organisation})` : ""}${r.language === "en" ? " — demande faite en ANGLAIS (répondre en anglais)" : ""}`,
     `Courriel : ${r.email || "—"}`,
     `Téléphone : ${r.phone ?? "—"}`,
     `Préfère être joint par : ${contactPrefsLabel(r)}`,

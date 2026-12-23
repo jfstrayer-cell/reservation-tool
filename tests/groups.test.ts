@@ -63,4 +63,19 @@ describe("group request form", () => {
     expect(registreId("2027-03-12", "Élise Côté-Brûlé")).toBe("2027-03-12-BRU");
     expect(registreId("2027-03-12", "Al")).toBe("2027-03-12-ALX");
   });
+
+  it("answers in English when the form is in English, and keeps the language on the request", () => {
+    const bad = validateGroupRequest({ language: "en" }, ctx);
+    expect(bad.errors.contactName).toBe("Your name is required.");
+    expect(bad.errors.consent).toMatch(/consent/);
+    const ok = validateGroupRequest({ ...base, language: "en", eventDate: "2027-12-12" }, ctx);
+    expect(ok.value?.language).toBe("en");
+    expect(ok.notices[0]).toMatch(/^Your event is more than three months away/);
+    const staff = validateGroupRequest({ language: "en" }, { ...ctx, staff: true });
+    expect(staff.errors.contactName).toBe("Votre nom est requis.");
+  });
+
+  it("no longer accepts the cocktail (bouchées) format", () => {
+    expect(validateGroupRequest({ ...base, eventFormat: "cocktail" }, ctx).errors.eventFormat).toBeTruthy();
+  });
 });
