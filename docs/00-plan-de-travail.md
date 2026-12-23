@@ -1,4 +1,4 @@
-# Plan de travail — outil de réservation (v0.3, 23 décembre 2026)
+# Plan de travail — outil de réservation (v0.3.1, 23 décembre 2026)
 
 Projet Mixed-Methods · pilote Les Oiseaux de Passage (titre de travail : Edgar).
 Remplace la v0.2 du 25 novembre 2026 (document Word). Ce fichier fait foi : le code, les décisions et
@@ -17,8 +17,8 @@ https://reservation-291649968689.northamerica-northeast1.run.app
 | Version anglaise du formulaire (`/en/groupes`) | **En ligne depuis le 23 déc.**, branchée sur le site anglais (bouton « PRIVATE ROOM ») |
 | Suite automatique d'une demande de groupe : courriel à l'équipe avec fiche PDF, ligne au Registre, Échanges, Journal | **En ligne** (courriel actif depuis le 23 déc.) |
 | Événement d'agenda automatique (agenda du 552) | Codé, **pas activé** (autorisation Workspace à ajouter) |
-| Dossier Drive automatique par demande (fiche, échanges, T&C, estimé, menu, « old ») | Codé (PR « dossier et statuts »), à activer après le Drive partagé |
-| Niveaux : demandé → réservé → confirmé → annulé ; agenda annulé supprimé après 7 jours | Codé (même PR) |
+| Dossier Drive automatique par demande (fiche, échanges, T&C, estimé, « old » ; jamais de menu) | Codé (PR #22) ; Drive partagé « Groupes 552 » **créé le 23 déc.** ; reste à activer (API Drive, `GROUP_JOBS`) |
+| Niveaux : demandé → réservé → confirmé → annulé ; agenda annulé supprimé après 7 jours | Codé (PR #22) ; planificateur aux 10 minutes à créer |
 | Déploiement automatique après chaque fusion (GitHub → Cloud Run, sans clé) | **En ligne depuis le 22 déc.** |
 | Adresse `reserver.lesoiseaux.ca` | En attente de la bascule DNS (section 4) |
 
@@ -34,14 +34,16 @@ https://reservation-291649968689.northamerica-northeast1.run.app
 | #13 | Fermée : première version anglaise, remplacée par #19 |
 | #20 | Colonne **« Langue »** (AD) au Registre : FR, EN, et plus tard tout autre code ; ce plan v0.3 |
 | #21 | Formule « Concert » retirée ; musiciens en option (cachet des artistes), distincte de la musique du groupe |
-| PR « dossier et statuts » | Dossier Drive automatique, niveaux de confirmation, nettoyage de l'agenda, repas des musiciens |
+| #22 | Dossier Drive automatique, niveaux de confirmation, nettoyage de l'agenda, repas des musiciens ; tarif promo janvier-février (59 $, location offerte, clauses des T&C adaptées) ; plus aucun menu copié |
 
 Hors code, faits avec JF :
 - validation en deux étapes activée sur le compte Google de JF (exigée par Google Cloud depuis le 20 déc.) ;
 - délégation Workspace `gmail.send` pour le compte de l'outil (client 113346679081292068171) ;
 - redirections WordPress (extension Redirection, code 302) : `/groupes` et `/en/groupes` vers l'outil ;
 - zone DNS `lesoiseaux.ca` préparée dans le compte Cloudflare de JF, identique à celle d'Olivier (CNAME du site vers `site.devweb.quebec`, `www`, courriel) ;
-- demandes test retirées du Registre et des Échanges.
+- demandes test retirées du Registre et des Échanges ;
+- Drive partagé « Groupes 552 » : dossier des groupes déplacé (414 éléments, mêmes liens), compte de l'outil en gestionnaire de contenu ;
+- 23 déc. : dossiers et offres en brouillon pour les deux demandes reçues par le formulaire (2027-01-21-HEN, 2027-01-30-BOI), pièces faites avec le code de la PR #22 ; concerts de Marc (28 janv., 25 févr.) reliés au dossier « Samedis Manouche ».
 
 ## 3. Règles en vigueur
 
@@ -51,6 +53,7 @@ Hors code, faits avec JF :
 - L'écran du personnel, la fiche PDF et le Registre restent en français ; la langue du client est indiquée (colonne « Langue », « [EN] » dans l'objet) pour qu'on lui réponde dans sa langue.
 - Redirections du site en **302** (jamais 301), pour pouvoir changer la cible lors de la bascule.
 - Rien n'est publié sur le site public ni envoyé à l'extérieur sans l'accord de JF.
+- Règles des groupes ajoutées le 23 déc. (Mode d'emploi du Registre) : tarif promotionnel janvier-février (menu 59 $, location offerte, grille 2027 inchangée le reste de l'année) ; le menu exact n'est jamais joint (inviter à consulter le menu actuel sur lesoiseaux.ca) ; verres de dégustation au tarif Vinum actuel, sous réserve du fournisseur ; musiciens ou artistes possibles avec frais supplémentaires ; concerts 2027 au rez-de-chaussée (554), un groupe au 552 le même soir est possible mais signalé à JF ; un seul dossier par organisateur de concerts.
 
 ## 4. Prochaines étapes
 
@@ -58,7 +61,10 @@ Hors code, faits avec JF :
 1. **Olivier — certificat HTTPS** : confirmer comment le certificat du site se renouvelle (enregistrements `_acme-challenge`) avant de changer les serveurs de noms. Brouillon prêt, à relire avec JF.
 2. **Bascule DNS** chez GoDaddy vers le compte Cloudflare de JF (`peyton` / `wally`), une fois la réponse d'Olivier reçue. Ajouter Olivier comme administrateur de la zone.
 3. **`reserver.lesoiseaux.ca`** : Worker Cloudflare devant Cloud Run, puis changer la cible des redirections `/groupes` et `/en/groupes`.
-4. **Agenda et dossier automatiques** : Drive partagé « Groupes 552 » (outil en gestionnaire de contenu), `calendar.events` dans la délégation Workspace, puis activer `drive_folder` et `calendar_event` (voir `02-deployment.md`, Step 11). Planificateur toutes les 10 minutes pour le nettoyage de l'agenda.
+4. **Agenda et dossier automatiques** (Drive partagé fait) : dans Cloud Shell, `gcloud services enable drive.googleapis.com`, puis `GROUP_JOBS=registre+email_notify+drive_folder` ; JF ajoute `calendar.events` à la délégation Workspace, puis on ajoute `calendar_event`. Planificateur toutes les 10 minutes vers `/api/jobs/run` (voir `02-deployment.md`, Step 11).
+7. **Dossier « Samedis Manouche »** : encore dans le Drive personnel de JF ; à glisser dans « Groupes 552 » pour que l'outil puisse y déposer des pièces.
+8. **Concerts 2027 de Marc** : formule, estimé et termes à définir, puis modèles dans le Groupe générique.
+9. **Menu 3 services groupes** (Guillaume) : promis aux organisateurs dans les offres de janvier.
 5. **Courriel** : clé DKIM Google Workspace et adresse DMARC réelle (aujourd'hui `dmarc@yourdomain.com`).
 6. **Julian** dans les destinataires du courriel de groupes, quand JF valide.
 

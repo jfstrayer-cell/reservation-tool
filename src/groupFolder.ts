@@ -4,7 +4,8 @@
 //     AAMMJJ - échanges - Organisateur.docx       (record of the exchanges, starting with the request)
 //     AAMMJJ - T&C - Organisateur.docx            (copy of the Office template of the most likely formula)
 //     AAMMJJ - estimé - Organisateur.xlsx         (copy of the Office template, filled)
-//     AAMMJJ - menu - Organisateur.(pdf|docx)     (most recent menu of the most likely type; none if > 3 months away)
+//   No menu is copied (JF, 23 Dec. 2026): the exact menu is never shared; offers invite the client to see the
+//   current menu on lesoiseaux.ca, and the group menu follows later.
 // Templates are copied, never rebuilt: only the [fields] and the listed cells change, the layout stays.
 // Access: the groups folder is in a shared drive where the app's service account is a member (content manager).
 
@@ -49,10 +50,52 @@ export function likelyFormula(r: GroupRequestRow): "salle" | "byob" {
   return r.eventFormat === "traiteur" ? "salle" : "byob";
 }
 
-/** Prices of the event's year (never the year of the request). */
-export function prices(eventDate: string) {
+/**
+ * Prices of the event's year (never the year of the request). January and February (from 2027) are quiet
+ * months: promotional rate of 59 $ and the room offered (JF, 23 Dec. 2026); the 2027 grid is unchanged otherwise.
+ */
+export function prices(eventDate: string): { menuByob: number; location: number; promo: boolean } {
   const y = Number(eventDate.slice(0, 4));
-  return y <= 2026 ? { menuByob: 55, location: 200 } : { menuByob: 60, location: 250 };
+  const m = Number(eventDate.slice(5, 7));
+  if (y <= 2026) return { menuByob: 55, location: 200, promo: false };
+  if (m <= 2) return { menuByob: 59, location: 0, promo: true };
+  return { menuByob: 60, location: 250, promo: false };
+}
+
+/** T&C clauses rewritten when the room is offered (same wording as the dossier 270130 - Lydia Boivin). */
+export const PROMO_TERMS: { edit: Record<string, string>; remove: string[] } = {
+  edit: {
+    "Les frais de location de la Salle (privatisation) sont de": "Pour les événements de janvier et février, la location de la Salle (privatisation) est offerte : aucuns frais de location ne s'appliquent.",
+    "Si les frais ne sont pas reçus à J-15": "La date est confirmée par l'approbation écrite de l'offre par courriel. Sans approbation écrite, le Restaurant communique avec le Client et se réserve le droit d'accepter une autre réservation pour la même date.",
+    "Frais de location : selon l'article 4.": "Frais de location : aucuns (location offerte, voir l'article 4).",
+    "Annulation par le Client avant J-15": "Annulation par le Client : sans frais. Le Client est prié d'aviser le Restaurant dès que possible, idéalement au plus tard 15 jours avant l'événement (J-15).",
+    "L'approbation écrite de l'offre par courriel, ou le paiement": "L'approbation écrite de l'offre par courriel vaut acceptation des présents termes et conditions.",
+  },
+  remove: ["Les frais de location sont remboursables si", "Annulation par le Client à compter de J-15"],
+};
+
+/**
+ * Rewrites whole paragraphs of a Word file: a paragraph whose text (bullet and tab aside) starts with a key of
+ * `edit` gets the new text in its first text run (format kept, bullet kept); one starting with `remove` is deleted.
+ */
+export async function rewriteParagraphs(input: Uint8Array, edit: Record<string, string>, remove: string[]): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(input);
+  let xml = await zip.file("word/document.xml")!.async("string");
+  const textOf = (frag: string) => [...frag.matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>/g)].map((m) => unescXml(m[1])).join("");
+  xml = xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => {
+    const t = textOf(p).replace(/^[•\t \u00a0]+/, "");
+    if (remove.some((k) => t.startsWith(k))) return "";
+    const key = Object.keys(edit).find((k) => t.startsWith(k));
+    if (!key) return p;
+    const runs = [...p.matchAll(/<w:r[ >][\s\S]*?<\/w:r>/g)].map((m) => m[0]).filter((r) => r.includes("<w:t") && textOf(r).replace(/[•\t \u00a0]/g, ""));
+    if (!runs.length) return p;
+    const rPr = runs[0].match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? "";
+    let out = p.replace(runs[0], `<w:r>${rPr}<w:t xml:space="preserve">${escXml(edit[key])}</w:t></w:r>`);
+    for (const r of runs.slice(1)) out = out.replace(r, "");
+    return out;
+  });
+  zip.file("word/document.xml", xml);
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 export const ROOM_ONLY_PRICE = 1500;
 
@@ -169,7 +212,7 @@ export async function exchangesDocx(r: GroupRequestRow, zone: string): Promise<U
     r.options.length ? para(`Autres besoins : ${r.options.map((o) => (OPTIONS as Record<string, string>)[o] ?? o).join(", ")}`) : "",
     r.dietaryNotes ? para(`Allergies : ${r.dietaryNotes}`) : "",
     r.message ? para(`Message : ${r.message}`) : "",
-    para("Suite : réponse sous 48 h (T&C, estimé et menu en brouillon dans ce dossier, à valider avant envoi)."),
+    para("Suite : réponse sous 48 h (T&C et estimé en brouillon dans ce dossier, à valider avant envoi ; aucun menu joint : inviter le client à consulter le menu actuel sur lesoiseaux.ca)."),
     para(""),
     para("Ajouter ici chaque échange suivant : date — type (courriel, appel, rencontre) — résumé — suite donnée.", false, 18),
   ].filter(Boolean).join("");
@@ -232,7 +275,9 @@ export async function ensureGroupFolder(
   await put("echanges", fileName(r, "échanges", "docx"), async () => d.upload(folder.id, fileName(r, "échanges", "docx"), MIME.docx, await exchangesDocx(r, s.zone)));
   await put("tc", fileName(r, "T&C", "docx"), async () => {
     const tpl = await d.download(formula === "salle" ? s.templates.tcSalle : s.templates.tcByob);
-    return d.upload(folder.id, fileName(r, "T&C", "docx"), MIME.docx, await fillDocx(tpl, values));
+    let doc = await fillDocx(tpl, values);
+    if (formula === "byob" && p.location === 0) doc = await rewriteParagraphs(doc, PROMO_TERMS.edit, PROMO_TERMS.remove);
+    return d.upload(folder.id, fileName(r, "T&C", "docx"), MIME.docx, doc);
   });
   await put("estime", fileName(r, "estimé", "xlsx"), async () => {
     const guests = r.guestsMax ?? r.guestsMin;
@@ -244,19 +289,8 @@ export async function ensureGroupFolder(
     return d.upload(folder.id, fileName(r, "estimé", "xlsx"), MIME.xlsx, filled);
   });
 
-  // Menu: rule 6 — no example menu for an event more than 3 months away; none either with the client's own caterer.
-  if (formula === "salle") skipped.push("menu (traiteur du client)");
-  else if (farAhead(r, today, s.zone)) skipped.push("menu (événement dans plus de 3 mois : menu à finaliser plus tard)");
-  else if (s.menuFolderId) {
-    const menus = (await d.list(s.menuFolderId))
-      .filter((f) => f.mimeType !== MIME.folder && /\.(pdf|docx)$/i.test(f.name) && !/brouillon/i.test(f.name))
-      .sort((a, b) => (b.modifiedTime ?? "").localeCompare(a.modifiedTime ?? "") || (a.name.endsWith(".pdf") ? -1 : 1));
-    const latest = menus[0];
-    if (latest) {
-      const ext = latest.name.toLowerCase().endsWith(".pdf") ? "pdf" : "docx";
-      await put("menu", fileName(r, "menu", ext), () => d.copy(latest.id, folder.id, fileName(r, "menu", ext)));
-    } else skipped.push("menu (aucun menu trouvé dans « Menus / 3 services »)");
-  }
+  // No menu (JF, 23 Dec. 2026): the exact menu is never shared; the offer points to the current menu on the site.
+  skipped.push("menu (jamais joint : inviter le client à consulter le menu actuel sur lesoiseaux.ca)");
   return { folderId: folder.id, folderLink: `https://drive.google.com/drive/folders/${folder.id}`, files, skipped };
 }
 

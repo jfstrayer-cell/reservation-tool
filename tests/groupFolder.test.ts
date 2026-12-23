@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import {
-  DriveCalls, DriveFile, ensureGroupFolder, fieldValues, fileName, fillDocx, fillXlsx, folderName, FolderSettings, likelyFormula, MIME, prices,
+  DriveCalls, DriveFile, ensureGroupFolder, fieldValues, fileName, fillDocx, fillXlsx, folderName, FolderSettings, likelyFormula, MIME, prices, PROMO_TERMS, rewriteParagraphs,
 } from "../src/groupFolder.js";
 import type { GroupRequestRow } from "../src/groups.js";
 
@@ -32,8 +32,11 @@ describe("group folder: names and drafts", () => {
   it("picks the most likely formula and the prices of the event's year", () => {
     expect(likelyFormula(row)).toBe("byob");
     expect(likelyFormula({ ...row, eventFormat: "traiteur" })).toBe("salle");
-    expect(prices("2026-12-11")).toEqual({ menuByob: 55, location: 200 });
-    expect(prices("2027-03-12")).toEqual({ menuByob: 60, location: 250 });
+    expect(prices("2026-12-11")).toEqual({ menuByob: 55, location: 200, promo: false });
+    expect(prices("2027-03-12")).toEqual({ menuByob: 60, location: 250, promo: false });
+    // January and February: promotional rate, room offered (JF, 23 Dec. 2026)
+    expect(prices("2027-01-30")).toEqual({ menuByob: 59, location: 0, promo: true });
+    expect(prices("2027-02-25")).toEqual({ menuByob: 59, location: 0, promo: true });
     expect(fieldValues(row, "America/Toronto")["[Jour date, moment]"]).toBe("Vendredi 12 mars 2027, 18 h 30");
   });
 
@@ -92,20 +95,27 @@ describe("group folder: Drive", () => {
       "folder:270312 - Camille Roy (Exemple inc.)", "folder:old",
       "upload:270312 - fiche groupe - Camille Roy.pdf", "upload:270312 - échanges - Camille Roy.docx",
       "upload:270312 - T&C - Camille Roy.docx", "upload:270312 - estimé - Camille Roy.xlsx",
-      "copy:m1>270312 - menu - Camille Roy.pdf",
     ]);
-    expect(Object.keys(res.files)).toEqual(["fiche", "echanges", "tc", "estime", "menu"]);
+    expect(Object.keys(res.files)).toEqual(["fiche", "echanges", "tc", "estime"]);
+    expect(res.skipped[0]).toMatch(/jamais joint/);
     calls.length = 0;
     await ensureGroupFolder(row, settings, d, pdf, "2027-01-10"); // retry: nothing created twice
     expect(calls).toEqual([]);
   });
 
-  it("no example menu more than 3 months ahead, nor with the client's own caterer", async () => {
+  it("never copies a menu, and rewrites the T&C clauses when the room is offered (January, February)", async () => {
     const { d, calls } = await fakeDrive();
-    const far = await ensureGroupFolder(row, settings, d, pdf, "2026-11-01");
-    expect(far.skipped[0]).toMatch(/plus de 3 mois/);
+    await ensureGroupFolder({ ...row, eventDate: "2027-01-30" }, settings, d, pdf, "2026-12-23");
     expect(calls.some((c) => c.startsWith("copy:"))).toBe(false);
-    const own = await ensureGroupFolder({ ...row, id: "x", contactName: "Léa Tremblay", eventFormat: "traiteur" }, settings, (await fakeDrive()).d, pdf, "2027-01-10");
-    expect(own.skipped[0]).toMatch(/traiteur/);
+  });
+
+  it("rewriteParagraphs keeps the bullet, replaces the text and deletes listed paragraphs", async () => {
+    const bullet = `<w:r><w:rPr><w:color w:val="b76637"/></w:rPr><w:t>•</w:t><w:tab/></w:r>`;
+    const p1 = `<w:p>${bullet}<w:r><w:rPr><w:b/></w:rPr><w:t>Les frais de location de la Salle (privatisation) sont de 0 $</w:t></w:r><w:r><w:t> plus taxes.</w:t></w:r></w:p>`;
+    const p2 = `<w:p>${bullet}<w:r><w:t>Les frais de location sont remboursables si le Client annule.</w:t></w:r></w:p>`;
+    const out = await rewriteParagraphs(await docx(p1 + p2), PROMO_TERMS.edit, PROMO_TERMS.remove);
+    const t = await text(out);
+    expect(t).toMatch(/^•\|Pour les événements de janvier et février, la location de la Salle/);
+    expect(t).not.toMatch(/remboursables/);
   });
 });
