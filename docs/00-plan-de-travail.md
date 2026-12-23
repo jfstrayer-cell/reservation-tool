@@ -53,7 +53,7 @@ Hors code, faits avec JF :
 - L'écran du personnel, la fiche PDF et le Registre restent en français ; la langue du client est indiquée (colonne « Langue », « [EN] » dans l'objet) pour qu'on lui réponde dans sa langue.
 - Redirections du site en **302** (jamais 301), pour pouvoir changer la cible lors de la bascule.
 - Rien n'est publié sur le site public ni envoyé à l'extérieur sans l'accord de JF.
-- Règles des groupes ajoutées le 23 déc. (Mode d'emploi du Registre) : tarif promotionnel janvier-février (menu 59 $, location offerte, grille 2027 inchangée le reste de l'année) ; le menu exact n'est jamais joint (inviter à consulter le menu actuel sur lesoiseaux.ca) ; verres de dégustation au tarif Vinum actuel, sous réserve du fournisseur ; musiciens ou artistes possibles avec frais supplémentaires ; concerts 2027 au rez-de-chaussée (554), un groupe au 552 le même soir est possible mais signalé à JF ; un seul dossier par organisateur de concerts.
+- Règles des groupes ajoutées le 23 déc. (Mode d'emploi du Registre) : prix 2027 : table d'hôte 49 $, apportez votre vin 59 $ toute l'année, location 250 $ offerte en janvier et février ; le menu exact n'est jamais joint (inviter à consulter le menu actuel sur lesoiseaux.ca) ; verres de dégustation au tarif Vinum actuel, sous réserve du fournisseur ; musiciens ou artistes possibles avec frais supplémentaires ; concerts 2027 au rez-de-chaussée (554), un groupe au 552 le même soir est possible mais signalé à JF ; un seul dossier par organisateur de concerts.
 
 ## 4. Prochaines étapes
 

@@ -51,15 +51,15 @@ export function likelyFormula(r: GroupRequestRow): "salle" | "byob" {
 }
 
 /**
- * Prices of the event's year (never the year of the request). January and February (from 2027) are quiet
- * months: promotional rate of 59 $ and the room offered (JF, 23 Dec. 2026); the 2027 grid is unchanged otherwise.
+ * Prices of the event's year (never the year of the request). 2027: « apportez votre vin » 59 $ (table d'hôte
+ * 49 $ + 10 $), room 250 $; January and February are quiet months: the room is offered (JF, 23 Dec. 2026).
  */
 export function prices(eventDate: string): { menuByob: number; location: number; promo: boolean } {
   const y = Number(eventDate.slice(0, 4));
   const m = Number(eventDate.slice(5, 7));
   if (y <= 2026) return { menuByob: 55, location: 200, promo: false };
   if (m <= 2) return { menuByob: 59, location: 0, promo: true };
-  return { menuByob: 60, location: 250, promo: false };
+  return { menuByob: 59, location: 250, promo: false };
 }
 
 /** T&C clauses rewritten when the room is offered (same wording as the dossier 270130 - Lydia Boivin). */

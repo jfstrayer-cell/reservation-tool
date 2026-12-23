@@ -33,7 +33,7 @@ describe("group folder: names and drafts", () => {
     expect(likelyFormula(row)).toBe("byob");
     expect(likelyFormula({ ...row, eventFormat: "traiteur" })).toBe("salle");
     expect(prices("2026-12-11")).toEqual({ menuByob: 55, location: 200, promo: false });
-    expect(prices("2027-03-12")).toEqual({ menuByob: 60, location: 250, promo: false });
+    expect(prices("2027-03-12")).toEqual({ menuByob: 59, location: 250, promo: false });
     // January and February: promotional rate, room offered (JF, 23 Dec. 2026)
     expect(prices("2027-01-30")).toEqual({ menuByob: 59, location: 0, promo: true });
     expect(prices("2027-02-25")).toEqual({ menuByob: 59, location: 0, promo: true });
