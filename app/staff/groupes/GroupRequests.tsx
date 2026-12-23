@@ -30,7 +30,7 @@ export default function GroupRequests() {
 
   async function load() {
     const res = await fetch("/api/staff/groups", { cache: "no-store" });
-    if (res.status === 401) { window.location.href = "/staff/login?next=demandes"; return; }
+    if (res.status === 401) { window.location.href = "/staff/login"; return; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return setError(data.message ?? "Erreur");
     setItems(data.requests);

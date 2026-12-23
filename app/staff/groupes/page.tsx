@@ -5,6 +5,6 @@ import GroupRequests from "./GroupRequests";
 export const dynamic = "force-dynamic";
 
 export default async function StaffGroupsPage() {
-  if (!(await isStaff())) redirect("/staff/login?next=demandes");
+  if (!(await isStaff())) redirect("/staff/login");
   return <GroupRequests />;
 }
