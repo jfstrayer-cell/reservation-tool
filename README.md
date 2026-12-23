@@ -7,6 +7,7 @@ Pilot: **Les Oiseaux de Passage**, Montréal. A Mixed-Methods project.
 
 | Path | What |
 |---|---|
+| `docs/00-plan-de-travail.md` | Work plan (v0.3): status, next steps, rules |
 | `docs/01-data-model-and-availability.md` | Data model, booking statuses, availability rules |
 | `config/les-oiseaux.json` | Pilot configuration: tables, combinations, hours, settings |
 | `db/migrations/` | PostgreSQL schema, including the no-double-booking constraint |

@@ -124,7 +124,10 @@ cd ~/reservation-tool && git pull && gcloud run deploy reservation --source . --
   --update-secrets=JOBS_TOKEN=JOBS_TOKEN:latest
 ```
 Current setting (22 Dec. 2026): `GROUP_JOBS=registre+email_notify`, `GROUP_NOTIFY_TO=info@lesoiseaux.ca` (lands in JF's Gmail);
-`MAIL_FROM` stays `jfstrayer@lesoiseaux.ca` (delegation can only send as a real user, not an alias such as info@).
+`GROUP_NOTIFY_CC=jfstrayer@lesoiseaux.ca` (23 Dec.): without it Gmail files the message under Sent only, because info@ lands in
+the same mailbox as the sender; with the copy it reaches the Inbox, unread. `MAIL_FROM` stays `jfstrayer@lesoiseaux.ca`
+(delegation can only send as a real user, not an alias such as info@). Domain-wide delegation for `gmail.send` was added on 23 Dec. 2026
+(client ID 113346679081292068171).
 
 To add Julian later, change only the setting (no new code):
 `gcloud run services update reservation --region=$REGION --update-env-vars=GROUP_NOTIFY_TO=julian@lesoiseaux.ca,GROUP_NOTIFY_CC=jfstrayer@lesoiseaux.ca`

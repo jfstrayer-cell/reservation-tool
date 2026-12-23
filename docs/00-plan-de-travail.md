@@ -1,0 +1,81 @@
+# Plan de travail — outil de réservation (v0.3, 23 décembre 2026)
+
+Projet Mixed-Methods · pilote Les Oiseaux de Passage (titre de travail : Edgar).
+Remplace la v0.2 du 25 novembre 2026 (document Word). Ce fichier fait foi : le code, les décisions et
+les procédures vivent dans ce dépôt, pas dans les conversations.
+
+## 1. Où on en est
+
+L'outil tourne à Montréal (Google Cloud Run + Cloud SQL, projet `fifth-handbook-515310-b7`) :
+https://reservation-291649968689.northamerica-northeast1.run.app
+
+| Volet | État |
+|---|---|
+| Écran du personnel (`/staff`), réservations téléphone, walk-ins, arrivées | En ligne |
+| Page client (`/reserver`), jusqu'à 10 personnes | En ligne, pas encore branchée sur le site (Spectra reste le bouton public) |
+| Formulaire de groupes, salle privée du 552 (`/groupes`, 8 à 35 convives) | **En ligne**, branché sur le site (bouton « SALLE PRIVÉE ») |
+| Version anglaise du formulaire (`/en/groupes`) | **En ligne depuis le 23 déc.**, branchée sur le site anglais (bouton « PRIVATE ROOM ») |
+| Suite automatique d'une demande de groupe : courriel à l'équipe avec fiche PDF, ligne au Registre, Échanges, Journal | **En ligne** (courriel actif depuis le 23 déc.) |
+| Événement d'agenda automatique (agenda du 552) | Codé, **pas activé** (autorisation Workspace à ajouter) |
+| Déploiement automatique après chaque fusion (GitHub → Cloud Run, sans clé) | **En ligne depuis le 22 déc.** |
+| Adresse `reserver.lesoiseaux.ca` | En attente de la bascule DNS (section 4) |
+
+## 2. Fait depuis la v0.2 (décembre 2026)
+
+| PR | Quoi |
+|---|---|
+| #8–#12 | Formulaire de groupes 8–35, trois consentements, file de tâches avec relances et alertes, fiche PDF, Registre / Échanges / Journal, agenda selon le statut |
+| #15 | Retrait de la formule « Cocktail dînatoire (bouchées) » du formulaire, à la demande du chef Guillaume (les demandes déjà reçues restent lisibles) |
+| #16, #17 | Déploiement automatique (Workload Identity Federation, limité à ce dépôt et à `main`), droits du compte de build, courriels vers info@, liens tel/mailto |
+| #18 (intégrée ici) | Doc : courriels de groupes à info@lesoiseaux.ca **avec JF en copie** (sinon Gmail les classe seulement dans « Envoyés ») |
+| #19 | Version anglaise du formulaire, messages du serveur bilingues, « [EN] » dans l'objet du courriel à l'équipe |
+| #13 | Fermée : première version anglaise, remplacée par #19 |
+| Cette PR | Colonne **« Langue »** (AD) au Registre : FR, EN, et plus tard tout autre code |
+
+Hors code, faits avec JF :
+- validation en deux étapes activée sur le compte Google de JF (exigée par Google Cloud depuis le 20 déc.) ;
+- délégation Workspace `gmail.send` pour le compte de l'outil (client 113346679081292068171) ;
+- redirections WordPress (extension Redirection, code 302) : `/groupes` et `/en/groupes` vers l'outil ;
+- zone DNS `lesoiseaux.ca` préparée dans le compte Cloudflare de JF, identique à celle d'Olivier (CNAME du site vers `site.devweb.quebec`, `www`, courriel) ;
+- demandes test retirées du Registre et des Échanges.
+
+## 3. Règles en vigueur
+
+- Le formulaire ne force aucun paiement et n'insiste pas sur l'apportez-votre-vin.
+- Les demandes venant du formulaire sont ajoutées au Registre **par l'outil seulement**.
+- Le courriel de chaque demande part à info@lesoiseaux.ca, JF en copie. Julian sera ajouté après validation.
+- L'écran du personnel, la fiche PDF et le Registre restent en français ; la langue du client est indiquée (colonne « Langue », « [EN] » dans l'objet) pour qu'on lui réponde dans sa langue.
+- Redirections du site en **302** (jamais 301), pour pouvoir changer la cible lors de la bascule.
+- Rien n'est publié sur le site public ni envoyé à l'extérieur sans l'accord de JF.
+
+## 4. Prochaines étapes
+
+### 4.1 Court terme (avant fin janvier)
+1. **Olivier — certificat HTTPS** : confirmer comment le certificat du site se renouvelle (enregistrements `_acme-challenge`) avant de changer les serveurs de noms. Brouillon prêt, à relire avec JF.
+2. **Bascule DNS** chez GoDaddy vers le compte Cloudflare de JF (`peyton` / `wally`), une fois la réponse d'Olivier reçue. Ajouter Olivier comme administrateur de la zone.
+3. **`reserver.lesoiseaux.ca`** : Worker Cloudflare devant Cloud Run, puis changer la cible des redirections `/groupes` et `/en/groupes`.
+4. **Agenda automatique** : ajouter `calendar.events` à la délégation Workspace, puis activer `calendar_event`.
+5. **Courriel** : clé DKIM Google Workspace et adresse DMARC réelle (aujourd'hui `dmarc@yourdomain.com`).
+6. **Julian** dans les destinataires du courriel de groupes, quand JF valide.
+
+### 4.2 Formulaire dans toutes les langues (souhait de JF, 23 déc.)
+But : un client peut remplir le formulaire de groupes dans sa langue ; l'équipe garde tout en français.
+- **Déjà prêt** : la langue est enregistrée avec chaque demande (texte libre en base), affichée au Registre (« Langue ») et dans le courriel.
+- **À faire** :
+  1. sortir les textes du formulaire et des messages du serveur dans un fichier par langue (`fr`, `en`, puis `es`, `pt`, `it`, `de`, `zh`, `ar`…) ;
+  2. une seule route `/{langue}/groupes`, avec choix de langue en haut de page et détection de la langue du navigateur ;
+  3. traductions préparées par IA puis relues par une personne qui parle la langue (les consentements ont une portée légale) ;
+  4. langues de droite à gauche (arabe, hébreu) : mise en page miroir ;
+  5. redirection WordPress générique ou une par langue du site.
+- Coût : environ une journée pour la structure, puis 1 à 2 heures par langue ajoutée (traduction et relecture).
+- Lien avec le produit : la traduction dans toutes les langues fait partie des besoins de base de l'outil (v0.2).
+
+### 4.3 Avant d'ouvrir l'outil à d'autres restaurants
+Inchangé depuis la v0.2 : confirmations et rappels (texto ou courriel), avis Google après la visite, CRM avec
+consentement, robustesse (plans B et C, alerte de disponibilité), revue juridique (MEV, transparence des IA).
+
+## 5. Risques à surveiller
+- **Bascule DNS** : une erreur coupe le site ou les courriels. On ne bascule qu'avec la zone vérifiée ligne par ligne et la confirmation d'Olivier.
+- **Comptes et accès** : la validation en deux étapes est maintenant obligatoire pour Google Cloud ; garder un second administrateur pour ne jamais être bloqué.
+- **Le module groupes peut avaler le projet** : il est riche et propre aux Oiseaux. Toute nouveauté qui ne règle pas un problème vu aux Oiseaux va sur la liste d'après-pilote.
+- **Une seule personne qui sait tout** : code, décisions et procédures restent dans ce dépôt (ce plan, `02-deployment.md`).

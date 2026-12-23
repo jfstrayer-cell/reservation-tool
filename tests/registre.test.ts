@@ -30,9 +30,9 @@ function fakeGoogle(failDocOnce = false) {
 }
 
 describe("Registre des groupes", () => {
-  it("fills the 29 columns in the Registre's order, status « Demande », J-15 and J-7 computed", () => {
+  it("fills the 30 columns in the Registre's order, status « Demande », J-15 and J-7 computed", () => {
     const cells = registreRow(row, zone);
-    expect(cells).toHaveLength(29);
+    expect(cells).toHaveLength(30);
     const at = (c: (typeof REGISTRE_COLUMNS)[number]) => cells[REGISTRE_COLUMNS.indexOf(c)];
     expect(at("ID")).toBe("2027-03-12-ROY");
     expect(at("Date")).toBe("2027-03-12 Fri");
@@ -40,6 +40,8 @@ describe("Registre des groupes", () => {
     expect(at("Client / organisme")).toBe("50e anniversaire");
     expect(at("Convives prévus")).toBe("20-25");
     expect(at("Statut")).toBe("Demande");
+    expect(at("Langue")).toBe("FR");
+    expect(registreRow({ ...row, language: "en" }, "America/Toronto")[REGISTRE_COLUMNS.indexOf("Langue")]).toBe("EN");
     expect(at("J-15")).toBe("2027-02-25");
     expect(at("J-7")).toBe("2027-03-05");
     expect(at("Salle")).toBe("552");
