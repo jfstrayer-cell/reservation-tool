@@ -140,6 +140,7 @@ export async function buildGroupSheetPdf(r: GroupRequestRow, opts: SheetOptions)
 
   section("Besoins");
   row("Autres besoins", r.options.length ? r.options.map((o) => (OPTIONS as Record<string, string>)[o] ?? o).join(", ") : "Aucun");
+  if (r.options.includes("musiciens")) row("À prévoir", "Repas des musiciens");
   row("Allergies / restrictions", r.dietaryNotes ?? "Aucune indiquée", 4);
 
   section("Message du client");

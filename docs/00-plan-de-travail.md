@@ -17,6 +17,8 @@ https://reservation-291649968689.northamerica-northeast1.run.app
 | Version anglaise du formulaire (`/en/groupes`) | **En ligne depuis le 23 déc.**, branchée sur le site anglais (bouton « PRIVATE ROOM ») |
 | Suite automatique d'une demande de groupe : courriel à l'équipe avec fiche PDF, ligne au Registre, Échanges, Journal | **En ligne** (courriel actif depuis le 23 déc.) |
 | Événement d'agenda automatique (agenda du 552) | Codé, **pas activé** (autorisation Workspace à ajouter) |
+| Dossier Drive automatique par demande (fiche, échanges, T&C, estimé, menu, « old ») | Codé (PR « dossier et statuts »), à activer après le Drive partagé |
+| Niveaux : demandé → réservé → confirmé → annulé ; agenda annulé supprimé après 7 jours | Codé (même PR) |
 | Déploiement automatique après chaque fusion (GitHub → Cloud Run, sans clé) | **En ligne depuis le 22 déc.** |
 | Adresse `reserver.lesoiseaux.ca` | En attente de la bascule DNS (section 4) |
 
@@ -30,7 +32,9 @@ https://reservation-291649968689.northamerica-northeast1.run.app
 | #18 (intégrée ici) | Doc : courriels de groupes à info@lesoiseaux.ca **avec JF en copie** (sinon Gmail les classe seulement dans « Envoyés ») |
 | #19 | Version anglaise du formulaire, messages du serveur bilingues, « [EN] » dans l'objet du courriel à l'équipe |
 | #13 | Fermée : première version anglaise, remplacée par #19 |
-| Cette PR | Colonne **« Langue »** (AD) au Registre : FR, EN, et plus tard tout autre code |
+| #20 | Colonne **« Langue »** (AD) au Registre : FR, EN, et plus tard tout autre code ; ce plan v0.3 |
+| #21 | Formule « Concert » retirée ; musiciens en option (cachet des artistes), distincte de la musique du groupe |
+| PR « dossier et statuts » | Dossier Drive automatique, niveaux de confirmation, nettoyage de l'agenda, repas des musiciens |
 
 Hors code, faits avec JF :
 - validation en deux étapes activée sur le compte Google de JF (exigée par Google Cloud depuis le 20 déc.) ;
@@ -54,7 +58,7 @@ Hors code, faits avec JF :
 1. **Olivier — certificat HTTPS** : confirmer comment le certificat du site se renouvelle (enregistrements `_acme-challenge`) avant de changer les serveurs de noms. Brouillon prêt, à relire avec JF.
 2. **Bascule DNS** chez GoDaddy vers le compte Cloudflare de JF (`peyton` / `wally`), une fois la réponse d'Olivier reçue. Ajouter Olivier comme administrateur de la zone.
 3. **`reserver.lesoiseaux.ca`** : Worker Cloudflare devant Cloud Run, puis changer la cible des redirections `/groupes` et `/en/groupes`.
-4. **Agenda automatique** : ajouter `calendar.events` à la délégation Workspace, puis activer `calendar_event`.
+4. **Agenda et dossier automatiques** : Drive partagé « Groupes 552 » (outil en gestionnaire de contenu), `calendar.events` dans la délégation Workspace, puis activer `drive_folder` et `calendar_event` (voir `02-deployment.md`, Step 11). Planificateur toutes les 10 minutes pour le nettoyage de l'agenda.
 5. **Courriel** : clé DKIM Google Workspace et adresse DMARC réelle (aujourd'hui `dmarc@yourdomain.com`).
 6. **Julian** dans les destinataires du courriel de groupes, quand JF valide.
 

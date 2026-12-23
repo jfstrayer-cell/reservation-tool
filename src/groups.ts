@@ -206,12 +206,13 @@ export interface GroupRequestRow {
   dietaryNotes: string | null; message: string | null; contactName: string; organisation: string | null; email: string;
   phone: string | null; language: string; source: string; createdAt: string; handledAt: string | null;
   contactPrefs: string[]; callTime: string | null; promoEmail: boolean; promoSms: boolean;
+  driveFolderId?: string | null; cancelledAt?: string | null;
 }
 
 const SELECT_ROW = `SELECT id, registre_id, status, to_char(event_date, 'YYYY-MM-DD') AS event_date, to_char(alternate_date, 'YYYY-MM-DD') AS alternate_date,
             to_char(arrival_time, 'HH24:MI') AS arrival_time, guests_min, guests_max, occasion, event_format, drinks, options, dietary_notes,
             message, contact_name, organisation, email, phone, language, source, created_at, handled_at,
-            contact_prefs, call_time, promo_email, promo_sms
+            contact_prefs, call_time, promo_email, promo_sms, drive_folder_id, cancelled_at
        FROM group_request`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -222,6 +223,7 @@ function toRow(r: any): GroupRequestRow {
     dietaryNotes: r.dietary_notes, message: r.message, contactName: r.contact_name, organisation: r.organisation, email: r.email,
     phone: r.phone, language: r.language, source: r.source, createdAt: r.created_at.toISOString(), handledAt: r.handled_at ? r.handled_at.toISOString() : null,
     contactPrefs: r.contact_prefs, callTime: r.call_time, promoEmail: r.promo_email, promoSms: r.promo_sms,
+    driveFolderId: r.drive_folder_id ?? null, cancelledAt: r.cancelled_at ? r.cancelled_at.toISOString() : null,
   };
 }
 
@@ -239,13 +241,15 @@ export async function listGroupRequests(pool: pg.Pool, restaurantId: string): Pr
   return rows.map(toRow);
 }
 
-export const GROUP_STATUSES = ["demande", "traitee", "confirmee", "annulee"] as const;
+// Confirmation levels (JF, 23 Dec. 2026): demandé → réservé (date retenue, offre approuvée) → confirmé (frais payés) → annulé.
+export const GROUP_STATUSES = ["demande", "reservee", "confirmee", "annulee"] as const;
 export type GroupStatus = (typeof GROUP_STATUSES)[number];
 
 /** Changes a request's status. If it has a calendar event, the event is queued to follow the new status. */
 export async function markGroupRequest(pool: pg.Pool, restaurantId: string, id: string, status: GroupStatus, by: string) {
   const res = await pool.query(
-    `UPDATE group_request SET status = $3, handled_at = CASE WHEN $3 = 'demande' THEN NULL ELSE coalesce(handled_at, now()) END, handled_by = $4
+    `UPDATE group_request SET status = $3, handled_at = CASE WHEN $3 = 'demande' THEN NULL ELSE coalesce(handled_at, now()) END, handled_by = $4,
+            cancelled_at = CASE WHEN $3 = 'annulee' THEN coalesce(cancelled_at, now()) ELSE NULL END
       WHERE id = $1 AND restaurant_id = $2`,
     [id, restaurantId, status, by],
   );
@@ -255,4 +259,19 @@ export async function markGroupRequest(pool: pg.Pool, restaurantId: string, id: 
       WHERE group_request_id = $1 AND kind = 'calendar_event'`,
     [id],
   );
+  // One week after a cancellation, the calendar entry is deleted (the Registre line and the folder are kept).
+  // The job checks the status again when it runs, so a request put back in play before then keeps its entry.
+  if (status === "annulee")
+    await pool.query(
+      `INSERT INTO group_request_job (group_request_id, kind, next_run_at)
+         SELECT $1, 'calendar_cleanup', now() + interval '7 days'
+          WHERE EXISTS (SELECT 1 FROM group_request_job WHERE group_request_id = $1 AND kind = 'calendar_event')
+       ON CONFLICT (group_request_id, kind) DO UPDATE SET status = 'pending', attempts = 0, next_run_at = now() + interval '7 days',
+             alerted_at = NULL, last_error = NULL, updated_at = now()`,
+      [id],
+    );
+}
+
+export async function setDriveFolder(pool: pg.Pool, id: string, folderId: string) {
+  await pool.query("UPDATE group_request SET drive_folder_id = $2 WHERE id = $1", [id, folderId]);
 }

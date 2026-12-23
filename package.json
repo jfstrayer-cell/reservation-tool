@@ -23,6 +23,7 @@
   },
   "homepage": "https://github.com/jfstrayer-cell/reservation-tool#readme",
   "dependencies": {
+    "jszip": "^3.10.2",
     "luxon": "^3.7.2",
     "next": "^15.5.29",
     "pdf-lib": "^1.17.1",

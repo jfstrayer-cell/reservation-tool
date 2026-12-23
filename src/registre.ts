@@ -113,6 +113,7 @@ export function journalEntry(r: GroupRequestRow, zone: string, rowAdded: boolean
 export interface GoogleCalls {
   getValues(sheetId: string, range: string): Promise<string[][]>;
   appendRow(sheetId: string, range: string, row: string[]): Promise<string | undefined>; // returns the updated range
+  updateCells(sheetId: string, updates: [string, string][]): Promise<void>;
   docText(docId: string): Promise<string>;
   appendToDoc(docId: string, text: string): Promise<void>;
 }
@@ -148,4 +149,18 @@ export async function writeToRegistre(r: GroupRequestRow, s: RegistreSettings, g
     result.journal = text.includes(marker) ? "déjà présent" : "ajouté";
   }
   return result;
+}
+
+/** Writes the group's folder and sheet links in its Registre line (« Dossier du groupe », « Fiche »), only where empty. */
+export async function writeFolderLinks(r: GroupRequestRow, folderLink: string, ficheLink: string, s: RegistreSettings, g: GoogleCalls): Promise<string> {
+  const rows = await g.getValues(s.sheetId, "Registre!A:AD");
+  const i = rows.findIndex((row) => (row[0] ?? "").trim() === r.registreId);
+  if (i < 0) return "ligne pas encore au Registre";
+  const col = (name: (typeof REGISTRE_COLUMNS)[number]) => REGISTRE_COLUMNS.indexOf(name);
+  const letter = (n: number) => (n < 26 ? String.fromCharCode(65 + n) : "A" + String.fromCharCode(65 + n - 26));
+  const updates: [string, string][] = [];
+  if (!(rows[i][col("Dossier du groupe")] ?? "").trim()) updates.push([`Registre!${letter(col("Dossier du groupe"))}${i + 1}`, folderLink]);
+  if (ficheLink && !(rows[i][col("Fiche")] ?? "").trim()) updates.push([`Registre!${letter(col("Fiche"))}${i + 1}`, ficheLink]);
+  if (updates.length) await g.updateCells(s.sheetId, updates);
+  return updates.length ? "liens ajoutés au Registre" : "liens déjà présents";
 }

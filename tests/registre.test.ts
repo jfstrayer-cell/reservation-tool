@@ -25,6 +25,7 @@ function fakeGoogle(failDocOnce = false) {
     async appendRow(_id, range, r) { sheets[tab(range)].push(r); return `${tab(range)}!A${sheets[tab(range)].length}`; },
     async docText() { return doc; },
     async appendToDoc(_id, text) { if (docFailures-- > 0) throw new Error("Docs indisponible"); doc += text; },
+    async updateCells(_id, updates) { for (const [range, v] of updates) { const m = /!([A-Z]+)(\d+)$/.exec(range)!; const col = m[1].length === 1 ? m[1].charCodeAt(0) - 65 : 26 + m[1].charCodeAt(1) - 65; const t = sheets[tab(range)]; t[Number(m[2]) - 1][col] = v; } },
   };
   return { g, sheets, doc: () => doc };
 }
