@@ -1,0 +1,16 @@
+{
+  "id": "/staff/groupes",
+  "name": "Groupes 552 — Les Oiseaux",
+  "short_name": "Groupes 552",
+  "start_url": "/staff/groupes/nouvelle",
+  "scope": "/staff",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111111",
+  "lang": "fr-CA",
+  "icons": [
+    { "src": "/icons/groupes-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/groupes-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/groupes-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
