@@ -2,8 +2,9 @@
 -- Statuses: demande → reservee (date retenue, offre approuvée) → confirmee (frais de location payés) → annulee.
 -- « traitee » (offre envoyée) becomes « reservee ». One week after a cancellation, the calendar entry is deleted
 -- (the Registre line and the Drive folder are kept).
-UPDATE group_request SET status = 'reservee' WHERE status = 'traitee';
+-- The old constraint is dropped first: it does not allow « reservee » (fix of 23 Dec. 2026).
 ALTER TABLE group_request DROP CONSTRAINT group_request_status_check;
+UPDATE group_request SET status = 'reservee' WHERE status = 'traitee';
 ALTER TABLE group_request ADD CONSTRAINT group_request_status_check
   CHECK (status IN ('demande', 'reservee', 'confirmee', 'annulee', 'archivee'));
 
