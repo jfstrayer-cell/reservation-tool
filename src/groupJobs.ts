@@ -14,11 +14,13 @@
 
 import pg from "pg";
 import { AlertFn, Job, JobHandler, JobKind, runDueJobs, RunSummary } from "./jobs.js";
-import { getGroupRequest, GroupRequestRow } from "./groups.js";
+import { getGroupRequest, GroupRequestRow, OPTIONS, setDriveFolder } from "./groups.js";
 import { buildGroupSheetPdf, contactPrefsLabel, FORMAT_LABELS, frDate, frTime, guestsLabel, promoLabel } from "./groupSheet.js";
 import { appToken, googleApi, Mail, SCOPES, sendGmail, workspaceToken } from "./google.js";
-import { GoogleCalls, RegistreSettings, writeToRegistre } from "./registre.js";
-import { CalendarCalls, CalendarSettings, syncCalendarEvent } from "./calendar.js";
+import { GoogleCalls, RegistreSettings, writeFolderLinks, writeToRegistre } from "./registre.js";
+import { CalendarCalls, CalendarSettings, cleanupCalendarEvent, syncCalendarEvent } from "./calendar.js";
+import { DriveCalls, driveCalls, ensureGroupFolder, FolderSettings, folderSettings } from "./groupFolder.js";
+import { DateTime } from "luxon";
 
 const list = (s: string | undefined) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -54,6 +56,8 @@ export function notificationBody(r: GroupRequestRow, s: NotifySettings): string 
     `Date : ${frDate(r.eventDate)} à ${frTime(r.arrivalTime)}${r.alternateDate ? ` (rechange : ${frDate(r.alternateDate)})` : ""}`,
     `Convives : ${guestsLabel(r)}`,
     `Formule : ${FORMAT_LABELS[r.eventFormat] ?? r.eventFormat}${r.occasion ? ` — ${r.occasion}` : ""}`,
+    ...(r.options.length ? [`Autres besoins : ${r.options.map((o) => (OPTIONS as Record<string, string>)[o] ?? o).join(", ")}`] : []),
+    ...(r.options.includes("musiciens") ? ["À prévoir : repas des musiciens."] : []),
     "",
     `Client : ${r.contactName}${r.organisation ? ` (${r.organisation})` : ""}${r.language === "en" ? " — demande faite en ANGLAIS (répondre en anglais)" : ""}`,
     `Courriel : ${r.email || "—"}`,
@@ -118,6 +122,10 @@ export function calendarCalls(env: Record<string, string | undefined> = process.
     async patch(cal, id, event) {
       return googleApi(await token(), `${base(cal)}/${id}`, { method: "PATCH", body: event }, "Mise à jour de l'événement");
     },
+    async remove(cal, id) {
+      const res = await fetch(`${base(cal)}/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${await token()}` } });
+      if (!res.ok && res.status !== 404 && res.status !== 410) throw new Error(`Suppression de l'événement : HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+    },
   };
 }
 
@@ -146,6 +154,11 @@ export function googleCalls(): GoogleCalls {
         for (const pe of el.paragraph?.elements ?? []) if (pe.textRun?.content) parts.push(pe.textRun.content);
       return parts.join("");
     },
+    async updateCells(sheetId, updates) {
+      await googleApi(await token(), `${sheets}/${sheetId}/values:batchUpdate`, {
+        method: "POST", body: { valueInputOption: "USER_ENTERED", data: updates.map(([range, value]) => ({ range, values: [[value]] })) },
+      }, "Mise à jour du Registre");
+    },
     async appendToDoc(docId, text) {
       await googleApi(await token(), `https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`,
         { method: "POST", body: { requests: [{ insertText: { endOfSegmentLocation: {}, text } }] } }, "Ajout au Journal");
@@ -157,8 +170,26 @@ export function groupJobHandlers(
   pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail,
   reg: RegistreSettings = registreSettings(process.env, s.zone), google: () => GoogleCalls = googleCalls,
   cal: CalendarSettings = calendarSettings(process.env, s.zone), calendar: () => CalendarCalls = () => calendarCalls(),
+  folder: FolderSettings = folderSettings(process.env, s.zone), drive: () => DriveCalls = () => driveCalls(() => appToken([SCOPES.drive])),
 ): Partial<Record<JobKind, JobHandler>> {
   return {
+    drive_folder: async (job: Job) => {
+      const r = await getGroupRequest(pool, job.groupRequestId);
+      if (!r) throw new Error("Demande introuvable");
+      const today = DateTime.now().setZone(s.zone).toISODate()!;
+      const res = await ensureGroupFolder(r, folder, drive(),
+        () => buildGroupSheetPdf(r, { receivedAt: r.createdAt, zone: s.zone, staffUrl: s.baseUrl ? `${s.baseUrl}/staff/groupes` : undefined }), today);
+      await setDriveFolder(pool, r.id, res.folderId);
+      // Links in the Registre (« Dossier du groupe », « Fiche »): best effort, the line may not be written yet.
+      let registre = "non configuré";
+      if (reg.sheetId) registre = await writeFolderLinks(r, res.folderLink, res.files.fiche ? `https://drive.google.com/file/d/${res.files.fiche}/view` : "", reg, google()).catch((e) => `non fait (${e instanceof Error ? e.message : e})`);
+      return { ...res, registre };
+    },
+    calendar_cleanup: async (job: Job) => {
+      const r = await getGroupRequest(pool, job.groupRequestId);
+      if (!r) throw new Error("Demande introuvable");
+      return cleanupCalendarEvent(r, cal, calendar());
+    },
     calendar_event: async (job: Job) => {
       const r = await getGroupRequest(pool, job.groupRequestId);
       if (!r) throw new Error("Demande introuvable");
@@ -182,7 +213,7 @@ export function groupJobHandlers(
 export function groupJobAlert(pool: pg.Pool, s: NotifySettings, send: Sender = sendGmail): AlertFn {
   return async (job, error) => {
     const r = await getGroupRequest(pool, job.groupRequestId);
-    const what: Record<string, string> = { email_notify: "le courriel à l'équipe", registre: "la ligne au Registre des groupes", drive_folder: "le dossier Drive", calendar_event: "l'événement d'agenda" };
+    const what: Record<string, string> = { email_notify: "le courriel à l'équipe", registre: "la ligne au Registre des groupes", drive_folder: "le dossier Drive du groupe", calendar_event: "l'événement d'agenda", calendar_cleanup: "la suppression de l'événement d'agenda annulé" };
     await send({
       from: s.from || s.alertTo,
       to: [s.alertTo],

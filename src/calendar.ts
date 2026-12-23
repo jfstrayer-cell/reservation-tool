@@ -1,7 +1,8 @@
 // Google Calendar: one event per group request, in the 552 calendar, that follows the request's status.
-//   demande / traitee → « [DEMANDE] … », tentative, orange (6: the colour already used for options)
-//   confirmee         → « [CONFIRMÉ] … », green (10, as in the calendar today)
-//   annulee           → « [ANNULÉ] … », grey (8, as in the calendar today), shown as free
+//   demande   → « [EN ATTENTE] … », tentative, yellow (5): temporary entry, to confirm or delete
+//   reservee  → « [RÉSERVÉ] … », tentative, orange (6): date held, offer approved, fees not yet paid
+//   confirmee → « [CONFIRMÉ] … », green (10): room fees paid
+//   annulee   → « [ANNULÉ] … », grey (8), shown as free; deleted one week after the cancellation
 // The event id is derived from the request id, so a retry never creates a second event.
 // Access: the 552 calendar is shared with the app's service account (« Apporter des modifications aux événements »).
 // The app cannot invite Julian and Guillaume personally without Workspace delegation: they see the event
@@ -18,8 +19,9 @@ export function calendarEventId(requestId: string): string {
 }
 
 const LOOK: Record<string, { prefix: string; colorId: string; status: string; transparency: string }> = {
-  demande: { prefix: "[DEMANDE]", colorId: "6", status: "tentative", transparency: "opaque" },
-  traitee: { prefix: "[DEMANDE]", colorId: "6", status: "tentative", transparency: "opaque" },
+  demande: { prefix: "[EN ATTENTE]", colorId: "5", status: "tentative", transparency: "opaque" },
+  reservee: { prefix: "[RÉSERVÉ]", colorId: "6", status: "tentative", transparency: "opaque" },
+  traitee: { prefix: "[RÉSERVÉ]", colorId: "6", status: "tentative", transparency: "opaque" },
   confirmee: { prefix: "[CONFIRMÉ]", colorId: "10", status: "confirmed", transparency: "opaque" },
   annulee: { prefix: "[ANNULÉ]", colorId: "8", status: "tentative", transparency: "transparent" },
   archivee: { prefix: "[ANNULÉ]", colorId: "8", status: "tentative", transparency: "transparent" },
@@ -31,7 +33,7 @@ export function calendarEvent(r: GroupRequestRow, s: CalendarSettings) {
   const end = start.plus({ hours: s.durationHours });
   const summary = [`${look.prefix} Groupe de ${guestsLabel(r)}`, r.occasion, r.contactName].filter(Boolean).join(" — ");
   const description = [
-    `Réf. ${r.registreId} · statut : ${({ demande: "demande", traitee: "offre envoyée", confirmee: "confirmé", annulee: "annulé" } as Record<string, string>)[r.status] ?? r.status}`,
+    `Réf. ${r.registreId} · statut : ${({ demande: "demandé (à confirmer ou supprimer)", reservee: "réservé (frais de location à payer)", traitee: "réservé", confirmee: "confirmé", annulee: "annulé" } as Record<string, string>)[r.status] ?? r.status}`,
     "",
     `Date : ${frDate(r.eventDate)} à ${frTime(r.arrivalTime)}${r.arrivalTime ? "" : ` (heure non précisée : ${frTime(s.defaultTime)} par défaut)`}`,
     r.alternateDate ? `Date de rechange : ${frDate(r.alternateDate)}` : "",
@@ -65,6 +67,17 @@ export interface CalendarCalls {
   get(calendarId: string, eventId: string): Promise<Record<string, unknown> | null>; // null if not found
   insert(calendarId: string, event: Record<string, unknown>): Promise<Record<string, unknown>>;
   patch(calendarId: string, eventId: string, event: Record<string, unknown>): Promise<Record<string, unknown>>;
+  remove(calendarId: string, eventId: string): Promise<void>;
+}
+
+/** One week after a cancellation: deletes the entry if the request is still cancelled. */
+export async function cleanupCalendarEvent(r: GroupRequestRow, s: CalendarSettings, c: CalendarCalls): Promise<Record<string, unknown>> {
+  if (r.status !== "annulee" && r.status !== "archivee") return { action: "rien à faire (la demande n'est plus annulée)" };
+  if (!s.calendarId) throw new Error("Agenda non configuré (CALENDAR_ID)");
+  const id = calendarEventId(r.id);
+  if (!(await c.get(s.calendarId, id))) return { calendarEventId: id, action: "déjà supprimé" };
+  await c.remove(s.calendarId, id);
+  return { calendarEventId: id, action: "supprimé (annulé depuis 7 jours)" };
 }
 
 /** Creates the event, or brings it in line with the request's current status. */

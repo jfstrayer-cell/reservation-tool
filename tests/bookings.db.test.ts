@@ -134,8 +134,8 @@ describe.skipIf(!url)("bookings in the database", () => {
     expect(made.registreId).toBe("2027-03-12-ROY");
     let list = await listGroupRequests(pool, restaurantId);
     expect(list[0]).toMatchObject({ contactName: "Camille Roy", guestsMin: 20, guestsMax: 20, status: "demande", drinks: null, contactPrefs: ["telephone"], callTime: "midi", promoEmail: true, promoSms: false });
-    await markGroupRequest(pool, restaurantId, made.id, "traitee", "staff");
+    await markGroupRequest(pool, restaurantId, made.id, "reservee", "staff");
     list = await listGroupRequests(pool, restaurantId);
-    expect(list[0].status).toBe("traitee");
+    expect(list[0].status).toBe("reservee");
   });
 });

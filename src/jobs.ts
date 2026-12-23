@@ -5,7 +5,8 @@
 
 import pg from "pg";
 
-export type JobKind = "email_notify" | "registre" | "drive_folder" | "calendar_event";
+export type JobKind = "email_notify" | "registre" | "drive_folder" | "calendar_event" | "calendar_cleanup";
+// calendar_cleanup is never switched on by GROUP_JOBS: it is queued when a request is cancelled (7 days later).
 export const JOB_KINDS: JobKind[] = ["email_notify", "registre", "drive_folder", "calendar_event"];
 
 export interface Job {

@@ -233,3 +233,30 @@ To redeploy by hand: GitHub → Actions → Deploy → Run workflow, or the comm
 ```bash
 cd ~/reservation-tool && git pull && gcloud run deploy reservation --source . --region=northamerica-northeast1
 ```
+
+## Step 11 — Group folder in Drive, confirmation levels, calendar clean-up (23 Dec. 2026)
+
+What it does, for each new group request (job `drive_folder`): in « Les Oiseaux — Groupes (552) », a folder
+« AAMMJJ - Prénom Nom (organisme) » with its « old » subfolder and drafts to review before sending: the group sheet (PDF),
+the record of exchanges (Word), the T&C and the estimate filled from the Office templates of « Groupe générique / Modèles
+Office » (most likely formula: « apportez votre vin », or « salle seule » when the client brings a caterer; prices of the
+event's year), and the latest final menu of « Menus / 3 services » (none if the event is more than 3 months away). Links are
+written in the Registre (« Dossier du groupe », « Fiche »). A retry never duplicates a file, and never overwrites one.
+
+Statuses: demandé → réservé (date held, offer approved) → confirmé (room fees paid) → annulé. The calendar entry follows:
+« [EN ATTENTE] » yellow (temporary: to confirm or delete), « [RÉSERVÉ] » orange, « [CONFIRMÉ] » green, « [ANNULÉ] » grey,
+deleted 7 days after the cancellation (job `calendar_cleanup`; needs the job runner every 10 minutes, Step 8 scheduler).
+
+### Access (no delegation on JF's Drive)
+1. Shared drive « Groupes 552 »: JF manager; the app's service account
+   `reservation-run@fifth-handbook-515310-b7.iam.gserviceaccount.com` as **Gestionnaire de contenu**.
+2. The folder « Les Oiseaux — Groupes (552) » is moved into it (ids and links do not change).
+3. Calendar: add `https://www.googleapis.com/auth/calendar.events` to the same domain-wide delegation entry as `gmail.send`.
+
+### Switch it on
+```bash
+gcloud services enable drive.googleapis.com
+gcloud run services update reservation --region=northamerica-northeast1 \
+  --update-env-vars=GROUP_JOBS=registre+email_notify+drive_folder+calendar_event
+```
+Optional overrides: `DRIVE_GROUPS_FOLDER_ID`, `DRIVE_MENU_FOLDER_ID`, `TPL_TC_BYOB`, `TPL_TC_SALLE`, `TPL_ESTIME`, `TPL_ESTIME_SALLE`.
