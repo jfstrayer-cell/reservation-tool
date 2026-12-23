@@ -80,12 +80,32 @@ But : un client peut remplir le formulaire de groupes dans sa langue ; l'équipe
 - Coût : environ une journée pour la structure, puis 1 à 2 heures par langue ajoutée (traduction et relecture).
 - Lien avec le produit : la traduction dans toutes les langues fait partie des besoins de base de l'outil (v0.2).
 
-### 4.3 Avant d'ouvrir l'outil à d'autres restaurants
+### 4.3 Canaux, IA et sécurité (souhait de JF, 23 déc. 2026)
+À concevoir avec nos agents (Edgar et l'équipe), pour un restaurant générique : l'outil tiers de réservation des
+Oiseaux (Spectra) peut changer en 2027 ; d'ici là, les routines demandent l'accès à l'outil tiers quand il le faut,
+pour produire les rapports les plus complets possible, avant de décider de l'abandonner.
+
+| Volet | But | Premières pistes (à valider) |
+|---|---|---|
+| Texto / SMS | Recevoir et suivre les demandes de table et de groupe par texto | Numéro du restaurant relié à un service SMS (ex. Twilio), conversation reprise dans la fiche du client et le Registre |
+| Messenger, Instagram | Même chose pour les messages de la page Facebook et d'Instagram | API Meta (Messenger Platform, Instagram Messaging) ; réponses préparées, validées par une personne au début |
+| WhatsApp | Clientèle internationale et groupes | WhatsApp Business Platform (API Meta) ; mêmes règles que le texto |
+| Téléphone (voix) | Répondre et prendre une réservation par la voix, en français, en anglais et dans d'autres langues | Agent vocal relié au même moteur de disponibilités ; transfert à une personne en tout temps ; enregistrement seulement avec consentement |
+| Référencement par les IA | Que les assistants (ChatGPT, Claude, Gemini, Perplexity, Copilot…) trouvent et recommandent le restaurant avec des informations justes | Données structurées schema.org (Restaurant, Menu, Reservation), fichier llms.txt, fiches à jour (Google, OpenAI Business Hub déjà amorcé), menu en texte et pas seulement en PDF |
+| Interaction avec les IA | Qu'un assistant puisse vérifier une disponibilité et réserver pour un client | API publique documentée et serveur MCP (lecture des disponibilités, demande de réservation, demande de groupe), avec confirmation par le client et limites anti-abus |
+| Sécurité des données (« AI conscious ») | Protéger les clients quand des IA lisent et écrivent | Loi 25 (consentement, finalité, conservation) ; données minimales envoyées aux modèles ; aucune donnée de paiement ; défense contre les injections de consignes dans les messages entrants ; journal de chaque action d'agent ; une personne valide tout envoi ou changement important |
+
+Principe commun : une seule boîte de réception pour tous les canaux, rattachée à la fiche du client et, pour les
+groupes, au Registre ; les agents préparent, une personne valide. Ordre proposé : texto et Messenger d'abord (le plus
+de demandes manquées aujourd'hui), puis WhatsApp, puis la voix ; référencement IA en parallèle (peu coûteux).
+
+### 4.4 Avant d'ouvrir l'outil à d'autres restaurants
 Inchangé depuis la v0.2 : confirmations et rappels (texto ou courriel), avis Google après la visite, CRM avec
 consentement, robustesse (plans B et C, alerte de disponibilité), revue juridique (MEV, transparence des IA).
 
 ## 5. Risques à surveiller
 - **Bascule DNS** : une erreur coupe le site ou les courriels. On ne bascule qu'avec la zone vérifiée ligne par ligne et la confirmation d'Olivier.
+- **Canaux ouverts aux IA** : chaque nouveau canal (texto, messageries, voix, accès par d'autres IA) est une porte d'entrée pour des messages malveillants ; rien n'est envoyé ni modifié sans validation tant que les garde-fous ne sont pas éprouvés.
 - **Comptes et accès** : la validation en deux étapes est maintenant obligatoire pour Google Cloud ; garder un second administrateur pour ne jamais être bloqué.
 - **Le module groupes peut avaler le projet** : il est riche et propre aux Oiseaux. Toute nouveauté qui ne règle pas un problème vu aux Oiseaux va sur la liste d'après-pilote.
 - **Une seule personne qui sait tout** : code, décisions et procédures restent dans ce dépôt (ce plan, `02-deployment.md`).
