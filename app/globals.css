@@ -98,6 +98,7 @@ input.date { max-width: 220px; }
 .g-q { margin: 6px 0 0; font-weight: 600; }
 .g-help { margin: 0; color: var(--muted); font-size: .9rem; }
 .g-help.center, .g-foot { text-align: center; }
+.g-lang { text-align: right; margin: 0 0 4px; font-size: 0.9em; }
 .g-error { color: var(--danger); font-weight: 500; font-size: .85rem; }
 .g-notice { background: #f4f4f4; border-radius: 10px; padding: 10px 12px; }
 .g-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

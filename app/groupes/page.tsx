@@ -9,6 +9,7 @@ export default async function GroupsPage() {
   const r = await getRestaurant();
   return (
     <main className="wrap g-page">
+      <p className="g-lang"><a href="/en/groupes" lang="en" hrefLang="en">English</a></p>
       {r.config.brand?.logo && <img className="logo g-logo" src={r.config.brand.logo} alt={r.config.restaurant.name} />}
       <h1>Groupes et salle privée</h1>
       <p className="g-intro">
@@ -16,7 +17,7 @@ export default async function GroupsPage() {
         votre traiteur, concerts. Parlez-nous de votre événement : notre équipe vous contacte pour en discuter
         et confirmer votre réservation. Aucun paiement n’est demandé pour envoyer une demande.
       </p>
-      <GroupForm today={todayIn(r.config.restaurant.timeZone)} />
+      <GroupForm today={todayIn(r.config.restaurant.timeZone)} lang="fr" />
       <p className="g-foot muted">Les Oiseaux de Passage · 554–552, avenue Duluth Est, Montréal · 514 849-8844</p>
     </main>
   );
